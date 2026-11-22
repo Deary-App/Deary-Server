@@ -44,6 +44,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -348,6 +349,18 @@ public class CorrectionService {
 			throw new CustomException(CorrectionErrorCode.ALREADY_CLAIMED);
 		}
 		eventPublisher.publishEvent(new AiCorrectionRequestedEvent(request.getId()));
+	}
+
+	/**
+	 * 정한 기간에 써서 아직 교정이 없는 기록을 사람마다 가장 오래된 것 하나씩 돌려준다(작성자 ID → 기록 ID).
+	 */
+	@Transactional(readOnly = true)
+	public Map<Long, Long> findAllUncorrectedDiaryIdByUserId(Instant since, Instant until) {
+		Map<Long, Long> diaryIds = new LinkedHashMap<>();
+		correctionRequestRepository.findAllUncorrectedRequestCreatedBetween(since, until)
+				.forEach(request -> diaryIds.putIfAbsent(request.getDiary().getUser().getId(),
+						request.getDiary().getId()));
+		return diaryIds;
 	}
 
 	@Transactional(readOnly = true)

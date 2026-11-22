@@ -5,13 +5,18 @@ import com.deary.server.domain.ai.dto.response.AiCorrectionSettingFindResponse;
 import com.deary.server.domain.ai.entity.AiCorrectionSetting;
 import com.deary.server.domain.ai.entity.AiWaitingTime;
 import com.deary.server.domain.ai.repository.AiCorrectionSettingRepository;
+import com.deary.server.domain.ai.event.AiNudgeEvent;
 import com.deary.server.domain.correction.service.CorrectionService;
+import com.deary.server.domain.push.service.PushTokenService;
 import com.deary.server.domain.terms.entity.TermsType;
 import com.deary.server.domain.terms.service.TermsService;
+import com.deary.server.domain.user.entity.User;
 import com.deary.server.domain.user.service.UserService;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +26,8 @@ public class AiCorrectionSettingService {
 
 	private final AiCorrectionSettingRepository aiCorrectionSettingRepository;
 	private final CorrectionService correctionService;
+	private final PushTokenService pushTokenService;
+	private final ApplicationEventPublisher eventPublisher;
 	private final TermsService termsService;
 	private final UserService userService;
 
@@ -68,6 +75,27 @@ public class AiCorrectionSettingService {
 			return Optional.empty();
 		}
 		return Optional.of(findWaitingTime(userId).getDuration());
+	}
+
+	/**
+	 * "교정이 아직 없어요" 알림을 보낼지 정하고, 보낸다면 보낸 시각을 남긴다. 사람당 한 번이고,
+	 * AI 교정이 꺼져 있고 푸시 토큰이 하나라도 있을 때만 보낸다. 같은 사람을 동시에 처리하지 않도록 사용자 행을 잠근다.
+	 */
+	@Transactional
+	public boolean handleNudge(Long userId, Long diaryId) {
+		User user = userService.findUserForUpdate(userId);
+		if (termsService.hasAgreedCurrentTerms(userId, TermsType.AI_CORRECTION)
+				|| pushTokenService.findAllPushToken(userId).isEmpty()) {
+			return false;
+		}
+		AiCorrectionSetting setting = aiCorrectionSettingRepository.findById(userId)
+				.orElseGet(() -> aiCorrectionSettingRepository.save(AiCorrectionSetting.create(user, AiWaitingTime.DEFAULT)));
+		if (setting.isNudgeSent()) {
+			return false;
+		}
+		setting.markNudgeSent(Instant.now());
+		eventPublisher.publishEvent(new AiNudgeEvent(userId, diaryId));
+		return true;
 	}
 
 	@Transactional(readOnly = true)

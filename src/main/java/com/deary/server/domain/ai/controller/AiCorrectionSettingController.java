@@ -39,7 +39,7 @@ public class AiCorrectionSettingController {
 		return BaseResponse.ok("AI 교정 설정을 조회했습니다.", aiCorrectionSettingService.findAiCorrectionSetting(authUser.userId()));
 	}
 
-	@Operation(summary = "AI 교정 설정 수정", description = "AI 교정을 켜고 끄고 기다리는 시간을 바꾼다. 켜짐 여부가 바뀌면 AI 교정 약관(AI_CORRECTION) 동의·철회가 이력으로 저장되므로, 약관 동의 상태(GET /users/me/consents)에도 같은 값이 보인다. 가입 화면의 [선택] AI 교정 받기는 기존 약관 동의 저장 API로 보낸다.")
+	@Operation(summary = "AI 교정 설정 수정", description = "AI 교정을 켜고 끄고 기다리는 시간을 바꾼다. 켜짐 여부가 바뀌면 AI 교정 약관(AI_CORRECTION) 동의·철회가 이력으로 저장되므로, 약관 동의 상태(GET /users/me/consents)에도 같은 값이 보인다. 가입 화면의 [선택] AI 교정 받기는 기존 약관 동의 저장 API로 보낸다. 새로 켜면 앞으로 쓸 기록부터 AI 교정이 예약되므로, \"교정이 아직 없어요\" 알림(AI_NUDGE)에서 [계속 받기]를 누르면 이 API로 켜고 그 기록은 AI에게 바로 받기(POST /diaries/{diaryId}/ai-correction)를 함께 호출한다. [이번만]은 AI에게 바로 받기만 호출한다.")
 	@ApiResponse(responseCode = "200", description = "수정 성공. 수정 후 설정을 반환")
 	@ApiResponse(responseCode = "400", description = "입력 오류 (COMMON_INVALID_INPUT, COMMON_INVALID_REQUEST_BODY)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
