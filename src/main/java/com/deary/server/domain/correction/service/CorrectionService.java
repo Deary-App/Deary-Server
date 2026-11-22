@@ -19,6 +19,7 @@ import com.deary.server.domain.correction.entity.CorrectionReactionType;
 import com.deary.server.domain.correction.entity.CorrectionRequest;
 import com.deary.server.domain.correction.entity.CorrectionRequestStatus;
 import com.deary.server.domain.correction.event.AiCorrectionFailedEvent;
+import com.deary.server.domain.correction.event.AiCorrectionRequestedEvent;
 import com.deary.server.domain.correction.event.CorrectionCompletedEvent;
 import com.deary.server.domain.correction.event.CorrectionReactionCreatedEvent;
 import com.deary.server.domain.correction.exception.CorrectionErrorCode;
@@ -316,12 +317,53 @@ public class CorrectionService {
 		}
 		request.claimForAi(now.plus(processingTimeout));
 		correctionRequestRepository.flush();
-		List<AiCorrectionTarget.Sentence> sentences = diary.getSentences().stream()
-				.sorted(Comparator.comparingInt(DiarySentence::getSentenceIndex))
-				.map(sentence -> new AiCorrectionTarget.Sentence(sentence.getId(), sentence.getContent()))
-				.toList();
-		return Optional.of(new AiCorrectionTarget(request.getId(), diary.getId(), diary.getUser().getId(),
-				diary.getTitle(), sentences));
+		return Optional.of(toAiCorrectionTarget(request));
+	}
+
+	/**
+	 * 내 기록의 AI 교정을 지금 요청한다(AI에게 바로 받기). 하루 횟수는 같은 사용자의 요청을 잠가서 센다.
+	 * AI가 바로 맡아 "AI가 교정하고 있어요"로 보이고, 커밋된 뒤 따로 AI를 호출한다.
+	 */
+	@Transactional
+	public void handleAiCorrectionRequest(Long userId, Long diaryId, int dailyLimit, Instant todayStart,
+			Duration processingTimeout) {
+		userService.findUserForUpdate(userId);
+		CorrectionRequest request = findRequest(diaryId);
+		if (!request.getDiary().isWrittenBy(userId)) {
+			throw new CustomException(DiaryErrorCode.DIARY_NOT_FOUND);
+		}
+		if (request.getStatus() == CorrectionRequestStatus.COMPLETED) {
+			throw new CustomException(CorrectionErrorCode.ALREADY_COMPLETED);
+		}
+		Instant now = Instant.now();
+		if (request.isClaimActiveAt(now)) {
+			throw new CustomException(CorrectionErrorCode.ALREADY_CLAIMED);
+		}
+		if (countTodayAiCorrection(userId, todayStart) >= dailyLimit) {
+			throw new CustomException(CorrectionErrorCode.AI_DAILY_LIMIT_EXCEEDED);
+		}
+		request.requestAiNow(now, now.plus(processingTimeout));
+		try {
+			correctionRequestRepository.flush();
+		} catch (ObjectOptimisticLockingFailureException exception) {
+			throw new CustomException(CorrectionErrorCode.ALREADY_CLAIMED);
+		}
+		eventPublisher.publishEvent(new AiCorrectionRequestedEvent(request.getId()));
+	}
+
+	@Transactional(readOnly = true)
+	public long countTodayAiCorrection(Long userId, Instant todayStart) {
+		return correctionRequestRepository.countAiRequestedSince(userId, todayStart);
+	}
+
+	/**
+	 * 이미 AI가 맡아 둔 요청의 교정 내용. AI가 맡은 상태가 아니면(사람이 먼저 맡음 등) 비어 있다.
+	 */
+	@Transactional(readOnly = true)
+	public Optional<AiCorrectionTarget> findAiClaimedTarget(Long requestId) {
+		return correctionRequestRepository.findById(requestId)
+				.filter(request -> request.isAiCorrectingAt(Instant.now()))
+				.map(this::toAiCorrectionTarget);
 	}
 
 	/**
@@ -527,6 +569,16 @@ public class CorrectionService {
 
 	private String excerpt(String content) {
 		return content.length() <= EXCERPT_LENGTH ? content : content.substring(0, EXCERPT_LENGTH);
+	}
+
+	private AiCorrectionTarget toAiCorrectionTarget(CorrectionRequest request) {
+		Diary diary = request.getDiary();
+		List<AiCorrectionTarget.Sentence> sentences = diary.getSentences().stream()
+				.sorted(Comparator.comparingInt(DiarySentence::getSentenceIndex))
+				.map(sentence -> new AiCorrectionTarget.Sentence(sentence.getId(), sentence.getContent()))
+				.toList();
+		return new AiCorrectionTarget(request.getId(), diary.getId(), diary.getUser().getId(), diary.getTitle(),
+				sentences);
 	}
 
 	private String cut(String value, int maxLength) {

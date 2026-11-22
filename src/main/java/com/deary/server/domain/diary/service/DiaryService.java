@@ -34,6 +34,7 @@ import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -109,6 +110,8 @@ public class DiaryService {
 		List<DiaryPhotoResponse> photos = diary.getPhotos().stream()
 				.map(photo -> DiaryPhotoResponse.of(photo, urls.get(photo.getStoragePath())))
 				.toList();
+		Optional<CorrectionRequest> correctionRequest = correctionRequestRepository.findCorrectionRequestByDiaryId(diary.getId());
+		Instant now = Instant.now();
 		return new DiaryFindResponse(
 				diary.getId(),
 				diary.getDiaryDate(),
@@ -118,9 +121,8 @@ public class DiaryService {
 				photos,
 				progressOf(diary.getId()),
 				correctionService.findAllCorrectionBadge(List.of(diary.getId())).get(diary.getId()),
-				correctionRequestRepository.findCorrectionRequestByDiaryId(diary.getId())
-						.map(CorrectionRequest::isAiFailed)
-						.orElse(false)
+				correctionRequest.map(CorrectionRequest::isAiFailed).orElse(false),
+				correctionRequest.map(request -> request.isAiCorrectingAt(now)).orElse(false)
 		);
 	}
 
