@@ -15,7 +15,7 @@ public interface CorrectionRepository extends JpaRepository<Correction, Long> {
 
 	@Query("""
 			select distinct c from Correction c
-			join fetch c.corrector
+			left join fetch c.corrector
 			left join fetch c.items i
 			left join fetch i.sentence
 			where c.request.diary.id = :diaryId
@@ -26,8 +26,9 @@ public interface CorrectionRepository extends JpaRepository<Correction, Long> {
 
 	@Query("""
 			select count(c) > 0 from Correction c
+			left join c.corrector corrector
 			where c.request.diary.user.id = :userId and c.readAt is null
-			and c.hiddenAt is null and c.corrector.suspendedAt is null
+			and c.hiddenAt is null and (corrector is null or corrector.suspendedAt is null)
 			""")
 	boolean existsUnreadCorrectionByDiaryUserId(@Param("userId") Long userId);
 
@@ -44,8 +45,9 @@ public interface CorrectionRepository extends JpaRepository<Correction, Long> {
 
 	@Query("""
 			select c.request.diary.id as diaryId, c.readAt as readAt from Correction c
+			left join c.corrector corrector
 			where c.request.diary.id in :diaryIds
-			and c.hiddenAt is null and c.corrector.suspendedAt is null
+			and c.hiddenAt is null and (corrector is null or corrector.suspendedAt is null)
 			""")
 	List<CorrectionReadState> findAllCorrectionReadStateByDiaryIdIn(@Param("diaryIds") Collection<Long> diaryIds);
 
