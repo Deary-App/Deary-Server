@@ -55,6 +55,18 @@ public class AiCorrectionService {
 				properties.processingTimeout());
 	}
 
+	/**
+	 * 나만 보기 기록을 AI가 바로 교정하게 한다. AI 교정 설정과 상관없이(나만 보기를 고르는 순간 동의) 하루 횟수 안에서만 한다.
+	 * AI 키가 없거나 횟수를 다 쓰면 교정 없이 저장되고 false를 돌려준다.
+	 */
+	public boolean registerPrivateAiCorrection(Long userId, Long diaryId) {
+		if (!aiCorrectionClient.configured()) {
+			return false;
+		}
+		return correctionService.registerPrivateAiCorrection(userId, diaryId, properties.dailyLimit(), todayStart(),
+				properties.processingTimeout());
+	}
+
 	public AiCorrectionQuotaFindResponse findTodayQuota(Long userId) {
 		return new AiCorrectionQuotaFindResponse(
 				correctionService.countTodayAiCorrection(userId, todayStart()) >= properties.dailyLimit());

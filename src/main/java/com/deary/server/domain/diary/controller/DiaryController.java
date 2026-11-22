@@ -1,5 +1,6 @@
 package com.deary.server.domain.diary.controller;
 
+import com.deary.server.domain.diary.dto.request.DiaryAudienceModifyRequest;
 import com.deary.server.domain.diary.dto.request.DiarySaveRequest;
 import com.deary.server.domain.diary.dto.response.DiaryCreateResponse;
 import com.deary.server.domain.diary.dto.response.DiaryFindAllByMonthResponse;
@@ -21,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,7 +38,7 @@ public class DiaryController {
 
 	private final DiaryService diaryService;
 
-	@Operation(summary = "새 기록 작성", description = "한국시간 오늘 날짜로 일기를 저장하고 공개하며 사람 교정 요청을 만든다. 사진 경로는 일기 사진 업로드 URL 발급으로 받은 path를 쓴다.")
+	@Operation(summary = "새 기록 작성", description = "한국시간 오늘 날짜로 일기를 저장하고 교정 요청을 만든다. isPublic이 true(기본)면 전체 공개하고 사람 교정을 기다리며, AI 교정이 켜져 있으면 기다리는 시간 뒤 AI가 교정한다. false(나만 보기)면 나만 보고 자동 검수 없이 AI가 바로 교정한다(AI 교정 설정과 상관없이, 하루 3번 안에서. 다 썼으면 교정 없이 저장). 나만 보기도 하루 1개 제한에 포함된다. 사진 경로는 일기 사진 업로드 URL 발급으로 받은 path를 쓴다.")
 	@ApiResponse(responseCode = "201", description = "작성 성공. 일기 ID와 첫 사진 URL 반환")
 	@ApiResponse(responseCode = "400", description = "입력 오류 (COMMON_INVALID_INPUT), 사진 경로 오류 (DIARY_INVALID_PHOTO), 문장이 없는 본문 (DIARY_EMPTY_CONTENT)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
@@ -83,6 +85,21 @@ public class DiaryController {
 			@PathVariable Long diaryId
 	) {
 		return BaseResponse.ok("기록을 조회했습니다.", diaryService.findMyDiary(authUser.userId(), diaryId));
+	}
+
+	@Operation(summary = "공개 범위 바꾸기", description = "내 기록의 공개 범위를 바꾼다. 교정하던 사람이 더 볼 수 없게 되면 그 교정은 취소된다(바꾸기 전 correctionProgress가 IN_PROGRESS면 \"지금 이 기록을 교정하는 사람이 있어요\" 안내). 나만 보기로 바꾸면 탐색에서 바로 빠지고, 교정 전이면 AI가 바로 교정한다(하루 3번 안에서). 전체 공개로 바꾸면 자동 검수를 하고, 교정 전이면 다시 교정 요청이 열린다. 바꾼 뒤 내 기록 상세를 반환한다.")
+	@ApiResponse(responseCode = "200", description = "변경 성공")
+	@ApiResponse(responseCode = "400", description = "입력 오류 (COMMON_INVALID_INPUT, COMMON_INVALID_REQUEST_BODY)",
+			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+	@ApiResponse(responseCode = "404", description = "없거나 내 기록이 아님 (DIARY_NOT_FOUND)",
+			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+	@PatchMapping("/{diaryId}/audience")
+	public BaseResponse<DiaryFindResponse> updateDiaryAudience(
+			@AuthenticationPrincipal AuthUser authUser,
+			@PathVariable Long diaryId,
+			@Valid @RequestBody DiaryAudienceModifyRequest request
+	) {
+		return BaseResponse.ok("공개 범위를 바꿨습니다.", diaryService.modifyDiaryAudience(authUser.userId(), diaryId, request));
 	}
 
 	@Operation(summary = "내 기록 삭제", description = "기록과 사진, 교정 요청·결과를 삭제한다. 같은 날 다시 쓸 수 있다.")

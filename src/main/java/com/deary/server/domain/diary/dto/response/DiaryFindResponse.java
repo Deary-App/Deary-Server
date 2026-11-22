@@ -13,6 +13,8 @@ public record DiaryFindResponse(
 		String title,
 		String content,
 		Language language,
+		@Schema(description = "공개 범위. true면 전체 공개, false면 나만 보기")
+		boolean isPublic,
 		List<DiaryPhotoResponse> photos,
 		CorrectionProgress correctionProgress,
 		CorrectionBadge correctionBadge,

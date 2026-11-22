@@ -222,15 +222,24 @@ public class CorrectionService {
 		Map<Long, List<CorrectionReaction>> reactions = corrections.isEmpty() ? Map.of()
 				: correctionReactionRepository.findAllCorrectionReactionByCorrectionIdIn(corrections.stream().map(Correction::getId).toList())
 						.stream().collect(Collectors.groupingBy(reaction -> reaction.getCorrection().getId()));
+		Map<Long, Profile> authors = corrections.isEmpty() ? Map.of()
+				: profileService.findAllProfileById(corrections.stream()
+						.map(correction -> correction.getRequest().getDiary().getUser().getId())
+						.distinct()
+						.toList());
 		List<CorrectionFindAllResponse.Activity> activities = corrections.stream()
 				.map(correction -> {
 					Diary diary = correction.getRequest().getDiary();
+					Profile author = authors.get(diary.getUser().getId());
+					boolean locked = !diary.isVisibleTo(userId);
 					return new CorrectionFindAllResponse.Activity(
 							correction.getId(),
 							diary.getId(),
 							diary.getDiaryDate(),
-							excerpt(diary.getContent()),
-							correction.getComment(),
+							author == null ? null : author.getNickname(),
+							locked,
+							locked ? null : excerpt(diary.getContent()),
+							locked ? null : correction.getComment(),
 							correction.getCreatedAt(),
 							reactions.getOrDefault(correction.getId(), List.of()).stream().map(CorrectionReaction::getType).distinct().toList(),
 							reactions.getOrDefault(correction.getId(), List.of()).stream().anyMatch(reaction -> reaction.getReadAt() == null));
@@ -364,6 +373,50 @@ public class CorrectionService {
 		return diaryIds;
 	}
 
+	/**
+	 * 나만 보기 기록을 AI가 바로 교정하게 한다(하루 횟수 안에서). 횟수를 다 썼거나 이미 교정됐거나 누가 교정 중이면
+	 * 맡지 않고 false를 돌려준다. 이때 기록은 교정 없이 남고, 다음 날 "AI에게 바로 받기"로 받는다.
+	 */
+	@Transactional
+	public boolean registerPrivateAiCorrection(Long userId, Long diaryId, int dailyLimit, Instant todayStart,
+			Duration processingTimeout) {
+		userService.findUserForUpdate(userId);
+		CorrectionRequest request = findRequest(diaryId);
+		Instant now = Instant.now();
+		if (request.getStatus() == CorrectionRequestStatus.COMPLETED || request.isClaimActiveAt(now)
+				|| countTodayAiCorrection(userId, todayStart) >= dailyLimit) {
+			return false;
+		}
+		request.requestAiNow(now, now.plus(processingTimeout));
+		correctionRequestRepository.flush();
+		eventPublisher.publishEvent(new AiCorrectionRequestedEvent(request.getId()));
+		return true;
+	}
+
+	/**
+	 * 공개 범위가 바뀐 뒤 교정 요청을 맞춘다. 교정하던 사람이 더 볼 수 없으면 맡은 교정을 풀고,
+	 * 예약된 AI 교정은 전체 공개면 작성 시각 + 기다리는 시간(AI 교정이 꺼져 있으면 없음)으로, 나만 보기면 지운다.
+	 * AI가 지금 교정 중이면 그대로 둔다.
+	 *
+	 * @param waitingTime AI 교정 기다리는 시간. AI 교정이 꺼져 있으면 null
+	 */
+	@Transactional
+	public void handleAudienceChange(Long diaryId, Duration waitingTime) {
+		CorrectionRequest request = findRequest(diaryId);
+		if (request.getStatus() == CorrectionRequestStatus.COMPLETED) {
+			return;
+		}
+		Instant now = Instant.now();
+		Diary diary = request.getDiary();
+		if (request.getClaimedBy() != null && !diary.isVisibleTo(request.getClaimedBy().getId())) {
+			request.release();
+		}
+		if (request.isAiCorrectingAt(now)) {
+			return;
+		}
+		request.scheduleAi(diary.isPrivate() || waitingTime == null ? null : diary.getCreatedAt().plus(waitingTime));
+	}
+
 	@Transactional(readOnly = true)
 	public long countTodayAiCorrection(Long userId, Instant todayStart) {
 		return correctionRequestRepository.countAiRequestedSince(userId, todayStart);
@@ -493,6 +546,10 @@ public class CorrectionService {
 	}
 
 	private void validateVisible(Long userId, Diary diary) {
+		// 교정하던 중 작성자가 나만 보기로 바꾼 경우. 앱은 "작성자가 공개 범위를 바꿔서 교정이 취소됐어요" 팝업 뒤 이전 화면으로 간다.
+		if (diary.isPrivate() && !diary.isWrittenBy(userId)) {
+			throw new CustomException(CorrectionErrorCode.AUDIENCE_CHANGED);
+		}
 		if (!diary.isVisibleTo(userId)
 				|| blockService.isBlockedBetween(userId, diary.getUser().getId())
 				|| reportService.hasReported(userId, ReportTargetType.DIARY, diary.getId())) {
