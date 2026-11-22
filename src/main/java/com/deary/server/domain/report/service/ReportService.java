@@ -39,7 +39,7 @@ public class ReportService {
 	@Transactional
 	public ReportCreateResponse registerReport(Long userId, ReportSaveRequest request) {
 		User reporter = userService.findUser(userId);
-		User targetUser = findTargetUser(request.targetType(), request.targetId())
+		User targetUser = findTargetUser(userId, request.targetType(), request.targetId())
 				.orElseThrow(() -> new CustomException(ReportErrorCode.TARGET_NOT_FOUND));
 		if (targetUser.getId().equals(userId)) {
 			throw new CustomException(ReportErrorCode.SELF_REPORT);
@@ -66,9 +66,12 @@ public class ReportService {
 		return reportRepository.existsReportByReporterIdAndTargetTypeAndTargetId(userId, targetType, targetId);
 	}
 
-	private Optional<User> findTargetUser(ReportTargetType targetType, Long targetId) {
+	// 볼 수 없는 기록(나만 보기 등)은 신고할 수 없다.
+	private Optional<User> findTargetUser(Long reporterId, ReportTargetType targetType, Long targetId) {
 		return switch (targetType) {
-			case DIARY -> diaryRepository.findById(targetId).map(Diary::getUser);
+			case DIARY -> diaryRepository.findById(targetId)
+					.filter(diary -> diary.isVisibleTo(reporterId))
+					.map(Diary::getUser);
 			case CORRECTION -> correctionRepository.findById(targetId).map(Correction::getCorrector);
 			case USER -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
 					.map(Profile::getUser);

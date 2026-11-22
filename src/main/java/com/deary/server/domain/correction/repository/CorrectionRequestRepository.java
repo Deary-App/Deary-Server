@@ -42,7 +42,7 @@ public interface CorrectionRequestRepository extends JpaRepository<CorrectionReq
 			where r.status <> com.deary.server.domain.correction.entity.CorrectionRequestStatus.COMPLETED
 			and r.aiDueAt is null and r.aiRequestedAt is null
 			and d.createdAt > :since and d.createdAt <= :until
-			and d.hiddenAt is null and d.user.suspendedAt is null
+			and d.isPublic = true and d.hiddenAt is null and d.user.suspendedAt is null
 			order by d.createdAt
 			""")
 	List<CorrectionRequest> findAllUncorrectedRequestCreatedBetween(@Param("since") Instant since,

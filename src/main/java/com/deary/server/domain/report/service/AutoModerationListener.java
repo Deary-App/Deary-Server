@@ -2,6 +2,7 @@ package com.deary.server.domain.report.service;
 
 import com.deary.server.domain.correction.event.CorrectionCompletedEvent;
 import com.deary.server.domain.diary.event.DiaryCreatedEvent;
+import com.deary.server.domain.diary.event.DiaryPublishedEvent;
 import com.deary.server.domain.profile.event.ProfileImageChangedEvent;
 import com.deary.server.domain.profile.event.ProfileNicknameChangedEvent;
 import com.deary.server.domain.report.entity.ReportTargetType;
@@ -23,6 +24,12 @@ public class AutoModerationListener {
 	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void moderateDiary(DiaryCreatedEvent event) {
+		autoModerationService.moderate(ReportTargetType.DIARY, event.diaryId());
+	}
+
+	@Async
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void moderatePublishedDiary(DiaryPublishedEvent event) {
 		autoModerationService.moderate(ReportTargetType.DIARY, event.diaryId());
 	}
 
