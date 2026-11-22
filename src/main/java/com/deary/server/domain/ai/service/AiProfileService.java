@@ -14,6 +14,7 @@ import com.deary.server.domain.user.service.UserService;
 import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
 import com.deary.server.global.storage.SupabaseStorageClient;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -43,7 +44,10 @@ public class AiProfileService {
 
 	@Transactional
 	public AiProfileFindResponse modifyMyAiProfile(Long userId, AiProfileModifyRequest request) {
-		AiProfileInfo info = toInfo(userId, request);
+		if (request.imagePath() != null && !storagePathPolicy.isOwnedProfileImagePath(userId, request.imagePath())) {
+			throw new CustomException(AiErrorCode.INVALID_AI_PROFILE_IMAGE);
+		}
+		AiProfileInfo info = toInfo(request.name(), request.imagePath(), request.tone(), request.customTone());
 		aiProfileRepository.findAiProfileByUserId(userId)
 				.ifPresentOrElse(
 						profile -> profile.modify(info),
@@ -82,17 +86,23 @@ public class AiProfileService {
 	}
 
 	/**
-	 * 그룹 AI를 저장한다. 그룹장인지는 호출하는 쪽에서 확인하고, 사진은 그룹장이 올린 경로여야 한다.
+	 * 그룹 AI를 저장한다. 그룹장인지는 호출하는 쪽에서 확인한다. 사진은 그룹 AI 사진 업로드로 그룹 폴더에 올린 경로여야 하고,
+	 * 그룹 폴더를 쓰기 전에 저장한 사진(예전 그룹장 폴더)은 그대로 둘 때만 받는다. 그래서 그룹장이 바뀌어도 사진을 유지할 수 있다.
 	 */
 	@Transactional
-	public AiProfileInfo modifyGroupAiProfile(Long ownerId, Group group, String name, String imagePath, AiTone tone,
+	public AiProfileInfo modifyGroupAiProfile(Group group, String name, String imagePath, AiTone tone,
 			String customTone) {
-		AiProfileInfo info = toInfo(ownerId, name, imagePath, tone, customTone);
-		aiProfileRepository.findAiProfileByGroupId(group.getId())
-				.ifPresentOrElse(
-						profile -> profile.modify(info),
-						() -> aiProfileRepository.save(AiProfile.createForGroup(group, info))
-				);
+		Optional<AiProfile> saved = aiProfileRepository.findAiProfileByGroupId(group.getId());
+		boolean keepsSavedImage = saved.map(profile -> Objects.equals(profile.getImagePath(), imagePath)).orElse(false);
+		if (imagePath != null && !keepsSavedImage
+				&& !storagePathPolicy.isGroupAiImagePath(group.getId(), imagePath)) {
+			throw new CustomException(AiErrorCode.INVALID_AI_PROFILE_IMAGE);
+		}
+		AiProfileInfo info = toInfo(name, imagePath, tone, customTone);
+		saved.ifPresentOrElse(
+				profile -> profile.modify(info),
+				() -> aiProfileRepository.save(AiProfile.createForGroup(group, info))
+		);
 		return info;
 	}
 
@@ -126,14 +136,7 @@ public class AiProfileService {
 		return previous;
 	}
 
-	private AiProfileInfo toInfo(Long userId, AiProfileModifyRequest request) {
-		return toInfo(userId, request.name(), request.imagePath(), request.tone(), request.customTone());
-	}
-
-	private AiProfileInfo toInfo(Long userId, String name, String imagePath, AiTone tone, String customTone) {
-		if (imagePath != null && !storagePathPolicy.isOwnedProfileImagePath(userId, imagePath)) {
-			throw new CustomException(AiErrorCode.INVALID_AI_PROFILE_IMAGE);
-		}
+	private AiProfileInfo toInfo(String name, String imagePath, AiTone tone, String customTone) {
 		String strippedTone = null;
 		if (tone == AiTone.CUSTOM) {
 			if (customTone == null || customTone.isBlank()) {

@@ -108,9 +108,9 @@ public class GroupController {
 		return BaseResponse.ok("그룹 AI 프로필을 조회했습니다.", groupService.findGroupAiProfile(authUser.userId(), groupId));
 	}
 
-	@Operation(summary = "그룹 AI 프로필 수정", description = "그룹장만 바꿀 수 있다. 사진은 그룹장이 프로필 사진 업로드 URL 발급으로 올린 path를 보내고, 기본 사진이면 null. 저장한 뒤 자동 검수를 한다. 기다리는 시간은 이 그룹에 공개한 기록에 멤버 교정이 없을 때 그룹 AI가 교정하기까지의 시간이다(작성자의 AI 교정이 켜져 있을 때).")
+	@Operation(summary = "그룹 AI 프로필 수정", description = "그룹장만 바꿀 수 있다. 사진은 그룹 AI 사진 업로드 URL 발급(POST /uploads/groups/{groupId}/ai-image)으로 올린 path를 보내고, 기본 사진이면 null. 이미 저장된 사진은 그대로 다시 보내도 된다(그룹장이 바뀐 경우 포함). 저장한 뒤 자동 검수를 한다. 기다리는 시간은 이 그룹에 공개한 기록에 멤버 교정이 없을 때 그룹 AI가 교정하기까지의 시간이다(작성자의 AI 교정이 켜져 있을 때).")
 	@ApiResponse(responseCode = "200", description = "저장 성공")
-	@ApiResponse(responseCode = "400", description = "입력 오류 (COMMON_INVALID_INPUT), 내 사진 경로가 아님 (AI_PROFILE_INVALID_IMAGE), 직접 입력 말투 누락 (AI_PROFILE_CUSTOM_TONE_REQUIRED)",
+	@ApiResponse(responseCode = "400", description = "입력 오류 (COMMON_INVALID_INPUT), 그룹 AI 사진 경로가 아님 (AI_PROFILE_INVALID_IMAGE), 직접 입력 말투 누락 (AI_PROFILE_CUSTOM_TONE_REQUIRED)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
 	@ApiResponse(responseCode = "403", description = "그룹장이 아님 (GROUP_NOT_OWNER)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
