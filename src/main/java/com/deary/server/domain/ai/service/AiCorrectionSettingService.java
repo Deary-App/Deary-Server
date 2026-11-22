@@ -44,20 +44,20 @@ public class AiCorrectionSettingService {
 	 * 켜짐 여부가 바뀔 때만 AI 교정 약관 동의·철회를 한 줄 남기고, 기다리는 시간은 덮어쓴다.
 	 * 끄면 예약된 AI 교정을 지우고, 기다리는 시간이 바뀌면 예약 시각을 다시 계산한다.
 	 * 새로 켜면 앞으로 쓸 기록부터 예약하고, 이미 쓴 기록은 "AI에게 바로 받기"로 받는다.
+	 * 같은 사용자의 요청이 동시에 와도 설정 행을 잠가 하나씩 처리하고, 잠근 뒤 최신 동의 상태를 다시 읽어 판단한다.
 	 */
 	@Transactional
 	public AiCorrectionSettingFindResponse modifyAiCorrectionSetting(Long userId, AiCorrectionSettingModifyRequest request) {
+		userService.findUser(userId);
+		aiCorrectionSettingRepository.saveAiCorrectionSettingIfAbsent(userId);
+		AiCorrectionSetting setting = aiCorrectionSettingRepository.findAiCorrectionSettingForUpdate(userId)
+				.orElseThrow(() -> new IllegalStateException("AI 교정 설정 행이 없습니다."));
 		boolean enabled = termsService.hasAgreedCurrentTerms(userId, TermsType.AI_CORRECTION);
 		if (enabled != request.enabled()) {
 			termsService.registerConsent(userId, TermsType.AI_CORRECTION, request.enabled());
 		}
-		AiWaitingTime previousWaitingTime = findWaitingTime(userId);
-		aiCorrectionSettingRepository.findById(userId)
-				.ifPresentOrElse(
-						setting -> setting.modifyWaitingTime(request.waitingTime()),
-						() -> aiCorrectionSettingRepository.save(
-								AiCorrectionSetting.create(userService.findUser(userId), request.waitingTime()))
-				);
+		AiWaitingTime previousWaitingTime = setting.getWaitingTime();
+		setting.modifyWaitingTime(request.waitingTime());
 		if (!request.enabled()) {
 			correctionService.modifyAllAiSchedule(userId, null);
 		} else if (enabled && previousWaitingTime != request.waitingTime()) {
