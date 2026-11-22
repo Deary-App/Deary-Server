@@ -102,6 +102,31 @@ public class AutoModerationService {
 		}
 	}
 
+	/**
+	 * 내 AI(이름·직접 입력 말투·사진)를 검사해 걸리면 숨기지 않고 신고함 대기 목록에 올린다.
+	 */
+	public void moderateAiProfile(Long userId) {
+		if (!moderationClient.configured()) {
+			return;
+		}
+		try {
+			Optional<AutoModerationTarget> target = reportModerationService.findAutoModerationTarget(
+					ReportTargetType.AI_PROFILE, userId);
+			if (target.isEmpty()) {
+				return;
+			}
+			Map<String, Double> hits = check(target.get());
+			if (hits.isEmpty()) {
+				return;
+			}
+			reportModerationService.registerAutoAiProfileReport(userId, toReason(hits.keySet()), detail(hits));
+			log.info("자동 검수 AI 프로필 신고 userId={} categories={}", userId, hits.keySet());
+		} catch (RuntimeException exception) {
+			log.warn("자동 검수 실패 targetType=AI_PROFILE userId={} error={}", userId,
+					exception.getClass().getSimpleName());
+		}
+	}
+
 	// 숨김 분류에 걸린 분류와 가장 높은 점수. 글과 사진 중 하나라도 걸리면 숨긴다.
 	private Map<String, Double> check(AutoModerationTarget target) {
 		List<OpenAiModerationClient.Result> results = new ArrayList<>();

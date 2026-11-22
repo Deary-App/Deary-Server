@@ -1,5 +1,8 @@
 package com.deary.server.domain.report.service;
 
+import com.deary.server.domain.ai.entity.AiProfile;
+import com.deary.server.domain.ai.entity.AiProfileInfo;
+import com.deary.server.domain.ai.service.AiProfileService;
 import com.deary.server.domain.comment.entity.DiaryComment;
 import com.deary.server.domain.comment.repository.DiaryCommentRepository;
 import com.deary.server.domain.correction.entity.Correction;
@@ -23,6 +26,7 @@ import com.deary.server.domain.report.event.ReportRegisteredEvent;
 import com.deary.server.domain.report.exception.ReportErrorCode;
 import com.deary.server.domain.report.repository.ReportRepository;
 import com.deary.server.domain.user.entity.User;
+import com.deary.server.domain.user.repository.UserRepository;
 import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
 import com.deary.server.global.storage.SupabaseStorageClient;
@@ -53,6 +57,8 @@ public class ReportModerationService {
 	private final CorrectionRepository correctionRepository;
 	private final ProfileService profileService;
 	private final GroupService groupService;
+	private final AiProfileService aiProfileService;
+	private final UserRepository userRepository;
 	private final DiaryCommentRepository diaryCommentRepository;
 	private final SupabaseStorageClient storageClient;
 	private final StorageProperties storageProperties;
@@ -138,10 +144,26 @@ public class ReportModerationService {
 			case DIARY -> findDiary(report).hide(now);
 			case CORRECTION -> findCorrection(report).hide(now);
 			case USER -> profileService.findProfile(findTargetUser(report).getId()).hideProfileImage(now);
-			case GROUP -> groupService.resetGroupAiProfile(report.getTargetId());
+			case GROUP -> groupService.resetGroupAiProfile(report.getTargetId()).ifPresent(previous -> {
+				correctionRepository.updateAllCorrectionAiNameByAiGroupIdAndAiName(report.getTargetId(),
+						previous.name(), AiProfile.DEFAULT_NAME);
+				hideAiImage(previous);
+			});
+			case AI_PROFILE -> aiProfileService.resetAiProfile(report.getTargetId()).ifPresent(previous -> {
+				correctionRepository.updateAllCorrectionAiNameByUserIdAndAiName(report.getTargetId(),
+						previous.name(), AiProfile.DEFAULT_NAME);
+				hideAiImage(previous);
+			});
 			case COMMENT -> diaryCommentRepository.findById(report.getTargetId())
 					.orElseThrow(() -> new CustomException(ReportErrorCode.TARGET_GONE))
 					.hide(now);
+		}
+	}
+
+	// 내린 AI 사진은 그 사진으로 저장된 과거 AI 교정에서도 내린다. 이름은 위에서 기본 이름(Deary)으로 바꾼다.
+	private void hideAiImage(AiProfileInfo previous) {
+		if (previous.imagePath() != null) {
+			correctionRepository.updateAllCorrectionAiImagePathNullByAiImagePath(previous.imagePath());
 		}
 	}
 
@@ -160,8 +182,8 @@ public class ReportModerationService {
 			case USER -> Optional.ofNullable(report.getTargetUser())
 					.map(user -> profileService.findAllProfileById(List.of(user.getId())).get(user.getId()))
 					.ifPresent(Profile::unhideProfileImage);
-			// 기본값으로 되돌린 그룹 AI는 원래대로 복구할 수 없어 상태만 대기로 돌린다.
-			case GROUP -> {
+			// 기본값으로 되돌린 AI는 원래대로 복구할 수 없어 상태만 대기로 돌린다.
+			case GROUP, AI_PROFILE -> {
 			}
 			case COMMENT -> diaryCommentRepository.findById(report.getTargetId()).ifPresent(DiaryComment::unhide);
 		}
@@ -202,6 +224,8 @@ public class ReportModerationService {
 			case COMMENT -> diaryCommentRepository.findById(targetId)
 					.filter(comment -> !comment.isHidden())
 					.map(comment -> new AutoModerationTarget(comment.getContent(), List.of()));
+			case AI_PROFILE -> aiProfileService.findSavedAiProfileInfo(targetId)
+					.map(this::toAiProfileModerationTarget);
 		};
 	}
 
@@ -243,6 +267,15 @@ public class ReportModerationService {
 				reason, detail, ReportStatus.PENDING));
 	}
 
+	/**
+	 * 내 AI(이름·말투·사진)는 바로 숨기지 않고, 자동 검수에 걸리면 신고함 대기 목록에 올린다.
+	 */
+	@Transactional
+	public void registerAutoAiProfileReport(Long userId, ReportReason reason, String detail) {
+		userRepository.findById(userId).ifPresent(user -> saveAutoReport(ReportTargetType.AI_PROFILE, userId, user,
+				reason, detail, ReportStatus.PENDING));
+	}
+
 	@Transactional(readOnly = true)
 	public Optional<String> findNickname(Long userId) {
 		return Optional.ofNullable(profileService.findAllProfileById(List.of(userId)).get(userId))
@@ -265,8 +298,9 @@ public class ReportModerationService {
 						profile.hideProfileImage(now);
 						return profile.getUser();
 					});
-			// 그룹은 자동으로 숨기지 않는다(registerAutoGroupReport).
+			// 그룹과 내 AI는 자동으로 숨기지 않는다(registerAutoGroupReport, registerAutoAiProfileReport).
 			case GROUP -> groupService.findGroupOwner(targetId);
+			case AI_PROFILE -> userRepository.findById(targetId);
 			case COMMENT -> diaryCommentRepository.findById(targetId).map(comment -> {
 				comment.hide(now);
 				return comment.getUser();
@@ -364,6 +398,12 @@ public class ReportModerationService {
 				items,
 				correction.isHidden()
 		);
+	}
+
+	private AutoModerationTarget toAiProfileModerationTarget(AiProfileInfo info) {
+		String text = info.name() + (info.customTone() == null ? "" : "\n" + info.customTone());
+		String imageUrl = aiProfileService.aiProfileImageUrl(info.imagePath());
+		return new AutoModerationTarget(text, imageUrl == null ? List.of() : List.of(imageUrl));
 	}
 
 	public record AutoModerationTarget(

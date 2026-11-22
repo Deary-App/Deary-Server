@@ -136,16 +136,18 @@ public class GroupService {
 				.map(group -> {
 					AiProfileInfo ai = aiProfileService.findGroupAiProfileInfo(groupId);
 					String text = group.getName() + "\n" + ai.name() + (ai.customTone() == null ? "" : "\n" + ai.customTone());
-					return new GroupModerationContent(text, aiProfileService.aiProfileImageUrl(ai));
+					return new GroupModerationContent(text, aiProfileService.aiProfileImageUrl(ai.imagePath()));
 				});
 	}
 
 	/**
 	 * 운영자가 그룹 신고를 숨김 처리하면 그룹 AI를 기본값으로 되돌린다. 그룹 이름은 숨길 수 없어 그대로 둔다.
+	 *
+	 * @return 되돌리기 전 그룹 AI 프로필. 저장한 적이 없으면 비어 있다
 	 */
 	@Transactional
-	public void resetGroupAiProfile(Long groupId) {
-		aiProfileService.resetGroupAiProfile(groupId);
+	public Optional<AiProfileInfo> resetGroupAiProfile(Long groupId) {
+		return aiProfileService.resetGroupAiProfile(groupId);
 	}
 
 	@Transactional(readOnly = true)
@@ -374,7 +376,8 @@ public class GroupService {
 	}
 
 	private GroupAiProfileFindResponse toAiProfileResponse(GroupMember membership, AiProfileInfo info) {
-		return new GroupAiProfileFindResponse(info.name(), info.imagePath(), aiProfileService.aiProfileImageUrl(info),
+		return new GroupAiProfileFindResponse(info.name(), info.imagePath(),
+				aiProfileService.aiProfileImageUrl(info.imagePath()),
 				info.tone(), info.customTone(), membership.getGroup().getAiWaitingTime(), membership.isOwner());
 	}
 

@@ -5,6 +5,7 @@ import com.deary.server.domain.ai.dto.response.AiProfileFindResponse;
 import com.deary.server.domain.ai.entity.AiProfile;
 import com.deary.server.domain.ai.entity.AiProfileInfo;
 import com.deary.server.domain.ai.entity.AiTone;
+import com.deary.server.domain.ai.event.AiProfileChangedEvent;
 import com.deary.server.domain.ai.exception.AiErrorCode;
 import com.deary.server.domain.ai.repository.AiProfileRepository;
 import com.deary.server.domain.group.entity.Group;
@@ -13,12 +14,15 @@ import com.deary.server.domain.user.service.UserService;
 import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
 import com.deary.server.global.storage.SupabaseStorageClient;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * AI 프로필. 내 AI는 나에게만 보이는 설정이라 자동 검수를 하지 않고, 그룹 AI는 멤버 모두에게 보여 자동 검수를 한다.
+ * AI 프로필. 내 AI와 그룹 AI 모두 AI 교정 결과로 다른 사람에게 보이므로 저장한 뒤 자동 검수를 한다.
+ * AI 교정은 교정한 시점의 이름·사진을 따로 저장하므로, 사진을 바꿔도 이전 사진 파일은 지우지 않는다(회원 탈퇴 때 함께 지운다).
  */
 @Service
 @RequiredArgsConstructor
@@ -29,6 +33,7 @@ public class AiProfileService {
 	private final StoragePathPolicy storagePathPolicy;
 	private final SupabaseStorageClient storageClient;
 	private final StorageProperties storageProperties;
+	private final ApplicationEventPublisher eventPublisher;
 
 	@Transactional(readOnly = true)
 	public AiProfileFindResponse findMyAiProfile(Long userId) {
@@ -44,6 +49,7 @@ public class AiProfileService {
 						profile -> profile.modify(info),
 						() -> aiProfileRepository.save(AiProfile.create(userService.findUser(userId), info))
 				);
+		eventPublisher.publishEvent(new AiProfileChangedEvent(userId));
 		return toResponse(info);
 	}
 
@@ -53,9 +59,16 @@ public class AiProfileService {
 	@Transactional(readOnly = true)
 	public AiProfileInfo findAiProfileInfo(Long userId) {
 		return aiProfileRepository.findAiProfileByUserId(userId)
-				.map(profile -> new AiProfileInfo(profile.getName(), profile.getImagePath(), profile.getTone(),
-						profile.getCustomTone()))
+				.map(AiProfileService::toProfileInfo)
 				.orElseGet(AiProfileService::defaultInfo);
+	}
+
+	/**
+	 * 자동 검수에 보낼 내 AI 프로필. 저장한 적이 없으면 비어 있다.
+	 */
+	@Transactional(readOnly = true)
+	public Optional<AiProfileInfo> findSavedAiProfileInfo(Long userId) {
+		return aiProfileRepository.findAiProfileByUserId(userId).map(AiProfileService::toProfileInfo);
 	}
 
 	/**
@@ -64,8 +77,7 @@ public class AiProfileService {
 	@Transactional(readOnly = true)
 	public AiProfileInfo findGroupAiProfileInfo(Long groupId) {
 		return aiProfileRepository.findAiProfileByGroupId(groupId)
-				.map(profile -> new AiProfileInfo(profile.getName(), profile.getImagePath(), profile.getTone(),
-						profile.getCustomTone()))
+				.map(AiProfileService::toProfileInfo)
 				.orElseGet(AiProfileService::defaultInfo);
 	}
 
@@ -85,15 +97,33 @@ public class AiProfileService {
 	}
 
 	/**
-	 * 운영자가 그룹 신고를 숨김 처리하면 그룹 AI를 기본값으로 되돌린다.
+	 * 운영자가 내 AI 신고를 숨김 처리하면 내 AI를 기본값으로 되돌린다.
+	 *
+	 * @return 되돌리기 전 AI 프로필. 저장한 적이 없으면 비어 있다
 	 */
 	@Transactional
-	public void resetGroupAiProfile(Long groupId) {
-		aiProfileRepository.findAiProfileByGroupId(groupId).ifPresent(profile -> profile.modify(defaultInfo()));
+	public Optional<AiProfileInfo> resetAiProfile(Long userId) {
+		return aiProfileRepository.findAiProfileByUserId(userId).map(AiProfileService::reset);
 	}
 
-	public String aiProfileImageUrl(AiProfileInfo info) {
-		return storageClient.publicUrl(storageProperties.profileBucket(), info.imagePath());
+	/**
+	 * 운영자가 그룹 신고를 숨김 처리하면 그룹 AI를 기본값으로 되돌린다.
+	 *
+	 * @return 되돌리기 전 그룹 AI 프로필. 저장한 적이 없으면 비어 있다
+	 */
+	@Transactional
+	public Optional<AiProfileInfo> resetGroupAiProfile(Long groupId) {
+		return aiProfileRepository.findAiProfileByGroupId(groupId).map(AiProfileService::reset);
+	}
+
+	public String aiProfileImageUrl(String imagePath) {
+		return storageClient.publicUrl(storageProperties.profileBucket(), imagePath);
+	}
+
+	private static AiProfileInfo reset(AiProfile profile) {
+		AiProfileInfo previous = toProfileInfo(profile);
+		profile.modify(defaultInfo());
+		return previous;
 	}
 
 	private AiProfileInfo toInfo(Long userId, AiProfileModifyRequest request) {
@@ -115,8 +145,12 @@ public class AiProfileService {
 	}
 
 	private AiProfileFindResponse toResponse(AiProfileInfo info) {
-		return new AiProfileFindResponse(info.name(), info.imagePath(), aiProfileImageUrl(info), info.tone(),
+		return new AiProfileFindResponse(info.name(), info.imagePath(), aiProfileImageUrl(info.imagePath()), info.tone(),
 				info.customTone());
+	}
+
+	private static AiProfileInfo toProfileInfo(AiProfile profile) {
+		return new AiProfileInfo(profile.getName(), profile.getImagePath(), profile.getTone(), profile.getCustomTone());
 	}
 
 	private static AiProfileInfo defaultInfo() {
