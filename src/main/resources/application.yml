@@ -72,6 +72,20 @@ moderation:
     # 기본 0.7은 노골적인 성적 콘텐츠만 잡고, 수영복처럼 약간 노출된 사진은 통과시키는 수준이다
     sexual-score-threshold: ${MODERATION_SEXUAL_THRESHOLD:0.7}
 
+ai:
+  correction:
+    # AI 교정 모델 공급자: ANTHROPIC, OPENAI, GEMINI. 공급자나 키가 비어 있으면 AI 교정을 하지 않는다
+    provider: ${AI_CORRECTION_PROVIDER:}
+    api-key: ${AI_CORRECTION_API_KEY:}
+    # 비우면 공급자 기본 모델(ANTHROPIC claude-opus-5-5, OPENAI gpt-4o-mini, GEMINI gemini-2.5-flash)
+    model: ${AI_CORRECTION_MODEL:}
+    # 비우면 공급자 기본 API 주소
+    base-url: ${AI_CORRECTION_BASE_URL:}
+    max-attempts: ${AI_CORRECTION_MAX_ATTEMPTS:3}
+    retry-delay: ${AI_CORRECTION_RETRY_DELAY:1m}
+    processing-timeout: ${AI_CORRECTION_PROCESSING_TIMEOUT:3m}
+    batch-size: ${AI_CORRECTION_BATCH_SIZE:10}
+
 push:
   expo:
     enabled: ${PUSH_ENABLED:true}
