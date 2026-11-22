@@ -6,7 +6,7 @@ package com.deary.server.domain.ai.client;
 public enum AiProvider {
 
 	ANTHROPIC("claude-opus-5-5", "https://api.anthropic.com"),
-	OPENAI("gpt-4o-mini", "https://api.openai.com/v1"),
+	OPENAI("gpt-6-luna", "https://api.openai.com/v1"),
 	GEMINI("gemini-2.5-flash", "https://generativelanguage.googleapis.com/v1beta");
 
 	private final String defaultModel;
