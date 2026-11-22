@@ -13,7 +13,7 @@
 
 | 용도 | 버킷 (환경변수) | 경로 | 보기 URL |
 | --- | --- | --- | --- |
-| 프로필 사진 | `SUPABASE_PROFILE_BUCKET` (기본 `avatars`, 공개 버킷) | `profiles/{userId}/{UUID}` | 공개 URL |
+| 프로필 사진·AI 프로필 사진 | `SUPABASE_PROFILE_BUCKET` (기본 `avatars`, 공개 버킷) | `profiles/{userId}/{UUID}` | 공개 URL |
 | 일기 사진 | `SUPABASE_DIARY_BUCKET` (기본 `diary-images`, 비공개 버킷) | `diaries/{userId}/{UUID}` | 서명된 URL (`SUPABASE_DOWNLOAD_URL_EXPIRATION`, 기본 1시간). 여러 장은 한 번의 요청으로 서명한다 |
 
 - 경로는 서버가 만들고, 클라이언트가 보낸 경로는 `StoragePathPolicy`로 소유자 폴더와 형식을 확인한다. 다른 사용자 폴더나 `..`가 들어간 경로는 거절한다.
