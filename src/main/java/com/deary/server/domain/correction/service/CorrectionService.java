@@ -67,7 +67,6 @@ public class CorrectionService {
 	private static final int EXCERPT_LENGTH = 50;
 	private static final int COMMENT_MAX_LENGTH = 1000;
 	private static final int SENTENCE_MAX_LENGTH = 2000;
-	private static final int REASON_MAX_LENGTH = 500;
 
 	private final CorrectionRequestRepository correctionRequestRepository;
 	private final CorrectionRepository correctionRepository;
@@ -342,7 +341,7 @@ public class CorrectionService {
 					sentences.get(item.sentenceId()),
 					item.changed(),
 					item.changed() ? cut(item.correctedContent(), SENTENCE_MAX_LENGTH) : null,
-					item.changed() ? cut(blankToNull(item.reason()), REASON_MAX_LENGTH) : null
+					null
 			);
 		}
 		request.complete(Instant.now());
