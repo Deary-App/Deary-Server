@@ -14,7 +14,11 @@ enum PushMessage {
 	CORRECTION_THANKED(
 			new Text("고마워요가 도착했어요", "{name} 님이 내 교정에 고마워요를 보냈어요.", "내 교정에 고마워요가 도착했어요."),
 			new Text("ありがとうが届きました", "{name}さんがあなたの添削にありがとうを送りました。", "あなたの添削にありがとうが届きました。"),
-			new Text("You got a thank-you", "{name} sent thanks for your correction.", "Someone sent thanks for your correction."));
+			new Text("You got a thank-you", "{name} sent thanks for your correction.", "Someone sent thanks for your correction.")),
+	AI_CORRECTION_FAILED(
+			new Text("AI 교정이 실패했어요", "잠시 후 다시 시도해 주세요", "잠시 후 다시 시도해 주세요"),
+			new Text("AI添削に失敗しました", "しばらくしてからもう一度お試しください", "しばらくしてからもう一度お試しください"),
+			new Text("AI correction failed", "Please try again in a moment.", "Please try again in a moment."));
 
 	private final Text ko;
 	private final Text ja;

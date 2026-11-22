@@ -1,5 +1,8 @@
 package com.deary.server.domain.correction.service;
 
+import com.deary.server.domain.ai.entity.AiProfile;
+import com.deary.server.domain.ai.entity.AiProfileInfo;
+import com.deary.server.domain.ai.service.AiProfileService;
 import com.deary.server.domain.block.service.BlockService;
 import com.deary.server.domain.correction.dto.request.CorrectionSaveRequest;
 import com.deary.server.domain.correction.dto.response.CorrectionClaimResponse;
@@ -15,6 +18,7 @@ import com.deary.server.domain.correction.entity.CorrectionReaction;
 import com.deary.server.domain.correction.entity.CorrectionReactionType;
 import com.deary.server.domain.correction.entity.CorrectionRequest;
 import com.deary.server.domain.correction.entity.CorrectionRequestStatus;
+import com.deary.server.domain.correction.event.AiCorrectionFailedEvent;
 import com.deary.server.domain.correction.event.CorrectionCompletedEvent;
 import com.deary.server.domain.correction.event.CorrectionReactionCreatedEvent;
 import com.deary.server.domain.correction.exception.CorrectionErrorCode;
@@ -33,6 +37,7 @@ import com.deary.server.domain.user.entity.User;
 import com.deary.server.domain.user.service.UserService;
 import com.deary.server.global.exception.CommonErrorCode;
 import com.deary.server.global.exception.CustomException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
@@ -40,6 +45,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -59,6 +65,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class CorrectionService {
 
 	private static final int EXCERPT_LENGTH = 50;
+	private static final int COMMENT_MAX_LENGTH = 1000;
+	private static final int SENTENCE_MAX_LENGTH = 2000;
 
 	private final CorrectionRequestRepository correctionRequestRepository;
 	private final CorrectionRepository correctionRepository;
@@ -69,6 +77,7 @@ public class CorrectionService {
 	private final ReportService reportService;
 	private final CorrectionReactionRepository correctionReactionRepository;
 	private final ApplicationEventPublisher eventPublisher;
+	private final AiProfileService aiProfileService;
 
 	@Transactional
 	public CorrectionClaimResponse handleClaim(Long userId, Long diaryId) {
@@ -149,7 +158,7 @@ public class CorrectionService {
 		} catch (DataIntegrityViolationException | ObjectOptimisticLockingFailureException exception) {
 			throw new CustomException(CorrectionErrorCode.ALREADY_COMPLETED);
 		}
-		eventPublisher.publishEvent(new CorrectionCompletedEvent(correction.getId(), diary.getId(), diary.getUser().getId(), userId));
+		eventPublisher.publishEvent(CorrectionCompletedEvent.byHuman(correction.getId(), diary.getId(), diary.getUser().getId(), userId));
 		Profile author = profileService.findAllProfileById(List.of(diary.getUser().getId())).get(diary.getUser().getId());
 		return new CorrectionCreateResponse(
 				correction.getId(),
@@ -170,7 +179,7 @@ public class CorrectionService {
 		return new CorrectionFindResponse(
 				correction.getId(),
 				diaryId,
-				toCorrector(correction),
+				toCorrector(correction, userId, request.getDiary().getUser().getId()),
 				correction.getComment(),
 				correction.getCreatedAt(),
 				correction.getReadAt(),
@@ -188,10 +197,10 @@ public class CorrectionService {
 		return correctionRepository.findCorrectionWithItemsByDiaryId(diaryId)
 				.filter(correction -> correction.isVisibleTo(viewerId))
 				.filter(correction -> correction.getReadAt() != null || viewerIsAuthor
-						|| correction.getCorrector().getId().equals(viewerId))
+						|| Objects.equals(correction.getCorrectorId(), viewerId))
 				.map(correction -> new PublicCorrectionResponse(
 						correction.getId(),
-						toCorrector(correction),
+						toCorrector(correction, viewerId, correction.getRequest().getDiary().getUser().getId()),
 						correction.getComment(),
 						correction.getCreatedAt(),
 						toItems(correction)));
@@ -235,6 +244,9 @@ public class CorrectionService {
 	@Transactional
 	public CorrectionReactionCreateResponse generateCorrectionReaction(Long userId, Long diaryId, CorrectionReactionType type) {
 		Correction correction = findCorrectionOfOwnedDiary(userId, diaryId);
+		if (correction.isAi()) {
+			throw new CustomException(CorrectionErrorCode.AI_CORRECTION_REACTION_NOT_ALLOWED);
+		}
 		Optional<CorrectionReaction> existing = correctionReactionRepository
 				.findCorrectionReactionByCorrectionIdAndSenderIdAndType(correction.getId(), userId, type);
 		CorrectionReaction reaction = existing.orElseGet(() -> saveCorrectionReaction(correction, userId, type));
@@ -279,6 +291,119 @@ public class CorrectionService {
 	@Transactional(readOnly = true)
 	public boolean hasCorrected(Long userId, Long diaryId) {
 		return correctionRepository.existsCorrectionByRequestDiaryIdAndCorrectorId(diaryId, userId);
+	}
+
+	@Transactional(readOnly = true)
+	public List<Long> findAllAiDueRequestId(Instant now, int limit) {
+		return correctionRequestRepository.findAllAiDueRequestId(now, Limit.of(limit));
+	}
+
+	/**
+	 * AI가 교정을 맡는다. 예정 시각 전이거나, 이미 교정이 끝났거나, 사람이 맡고 있으면 맡지 않는다.
+	 * 같은 요청을 동시에 맡으려 하면 version 충돌(ObjectOptimisticLockingFailureException)로 한쪽만 성공한다.
+	 */
+	@Transactional
+	public Optional<AiCorrectionTarget> startAiCorrection(Long requestId, Instant now, Duration processingTimeout) {
+		CorrectionRequest request = correctionRequestRepository.findById(requestId).orElse(null);
+		if (request == null || request.getAiDueAt() == null || request.getAiDueAt().isAfter(now)
+				|| request.getStatus() == CorrectionRequestStatus.COMPLETED || request.isClaimActiveAt(now)) {
+			return Optional.empty();
+		}
+		Diary diary = request.getDiary();
+		if (diary.isHidden() || diary.getUser().isSuspended()) {
+			return Optional.empty();
+		}
+		request.claimForAi(now.plus(processingTimeout));
+		correctionRequestRepository.flush();
+		List<AiCorrectionTarget.Sentence> sentences = diary.getSentences().stream()
+				.sorted(Comparator.comparingInt(DiarySentence::getSentenceIndex))
+				.map(sentence -> new AiCorrectionTarget.Sentence(sentence.getId(), sentence.getContent()))
+				.toList();
+		return Optional.of(new AiCorrectionTarget(request.getId(), diary.getId(), diary.getUser().getId(),
+				diary.getTitle(), sentences));
+	}
+
+	/**
+	 * AI 교정 결과를 저장한다. 그사이 AI가 맡은 상태가 아니게 됐으면(사람이 먼저 끝냄 등) 결과를 버리고 false를 돌려준다.
+	 */
+	@Transactional
+	public boolean completeAiCorrection(Long requestId, AiCorrectionDraft draft, String aiName) {
+		CorrectionRequest request = correctionRequestRepository.findById(requestId).orElse(null);
+		if (request == null || !request.isClaimedByAi()) {
+			return false;
+		}
+		Diary diary = request.getDiary();
+		Map<Long, DiarySentence> sentences = diary.getSentences().stream()
+				.collect(Collectors.toMap(DiarySentence::getId, Function.identity()));
+		Correction correction = Correction.createByAi(request, cut(draft.comment(), COMMENT_MAX_LENGTH));
+		for (AiCorrectionDraft.Item item : draft.items()) {
+			correction.addItem(
+					sentences.get(item.sentenceId()),
+					item.changed(),
+					item.changed() ? cut(item.correctedContent(), SENTENCE_MAX_LENGTH) : null,
+					null
+			);
+		}
+		request.complete(Instant.now());
+		correctionRepository.saveAndFlush(correction);
+		eventPublisher.publishEvent(CorrectionCompletedEvent.byAi(correction.getId(), diary.getId(),
+				diary.getUser().getId(), aiName));
+		return true;
+	}
+
+	/**
+	 * AI 교정이 실패했다. 횟수가 남았으면 잠시 뒤 다시 시도하고, 다 썼으면 사람 교정을 기다리는 상태로 돌린다.
+	 * 완전히 실패했을 때 푸시를 받을 수 있으면 알림을 보내고, 아니면 앱을 열 때 팝업으로 알리도록 남겨 둔다.
+	 */
+	@Transactional
+	public void failAiCorrection(Long requestId, int maxAttempts, Duration retryDelay, boolean pushAvailable) {
+		CorrectionRequest request = correctionRequestRepository.findById(requestId).orElse(null);
+		if (request == null || !request.isClaimedByAi()) {
+			return;
+		}
+		Instant now = Instant.now();
+		if (request.getAiAttemptCount() < maxAttempts) {
+			request.retryAiAt(now.plus(retryDelay));
+			return;
+		}
+		request.failAi(now);
+		if (pushAvailable) {
+			request.markAiFailureNotified(now);
+			eventPublisher.publishEvent(new AiCorrectionFailedEvent(request.getDiary().getId(),
+					request.getDiary().getUser().getId()));
+		}
+	}
+
+	/**
+	 * AI 교정 설정이 바뀌면 아직 AI가 맡지 않은 예약 시각을 다시 정한다. waitingTime이 null이면(AI 교정 끔) 예약을 지운다.
+	 * 새로 켰을 때는 앞으로 쓸 기록만 예약하므로, 지금 예약이 있는 기록만 다시 계산한다.
+	 */
+	@Transactional
+	public void modifyAllAiSchedule(Long userId, Duration waitingTime) {
+		Instant now = Instant.now();
+		correctionRequestRepository.findAllAiScheduledRequestByUserId(userId).stream()
+				.filter(request -> !(request.isClaimedByAi() && request.isClaimActiveAt(now)))
+				.forEach(request -> request.scheduleAi(waitingTime == null
+						? null : request.getDiary().getCreatedAt().plus(waitingTime)));
+	}
+
+	/**
+	 * 푸시로 알리지 못한 AI 교정 실패 중 가장 최근 기록. 앱을 열 때 한 번 팝업으로 알린다.
+	 */
+	@Transactional(readOnly = true)
+	public Long findAiFailureNotNotifiedDiaryId(Long userId) {
+		return correctionRequestRepository.findAllAiFailureNotNotifiedDiaryId(userId, Limit.of(1)).stream()
+				.findFirst()
+				.orElse(null);
+	}
+
+	@Transactional
+	public void modifyAiFailureNotified(Long userId, Long diaryId) {
+		CorrectionRequest request = findRequest(diaryId);
+		if (!request.getDiary().isWrittenBy(userId)) {
+			throw new CustomException(DiaryErrorCode.DIARY_NOT_FOUND);
+		}
+		request.markAiFailureNotified(Instant.now());
 	}
 
 	@Transactional
@@ -344,13 +469,25 @@ public class CorrectionService {
 		}
 	}
 
-	private CorrectionFindResponse.Corrector toCorrector(Correction correction) {
-		Long correctorId = correction.getCorrector().getId();
+	/**
+	 * AI 교정이면 작성자 본인에게는 작성자의 AI 프로필을, 다른 사람에게는 기본 Deary를 보여 준다.
+	 */
+	private CorrectionFindResponse.Corrector toCorrector(Correction correction, Long viewerId, Long authorId) {
+		if (correction.isAi()) {
+			if (!authorId.equals(viewerId)) {
+				return new CorrectionFindResponse.Corrector(null, AiProfile.DEFAULT_NAME, null, true);
+			}
+			AiProfileInfo aiProfile = aiProfileService.findAiProfileInfo(authorId);
+			return new CorrectionFindResponse.Corrector(null, aiProfile.name(),
+					aiProfileService.aiProfileImageUrl(aiProfile), true);
+		}
+		Long correctorId = correction.getCorrectorId();
 		Profile corrector = profileService.findAllProfileById(List.of(correctorId)).get(correctorId);
 		return new CorrectionFindResponse.Corrector(
 				correctorId,
 				corrector == null ? null : corrector.getNickname(),
-				corrector == null ? null : profileService.profileImageUrl(corrector));
+				corrector == null ? null : profileService.profileImageUrl(corrector),
+				false);
 	}
 
 	private List<CorrectionFindResponse.Item> toItems(Correction correction) {
@@ -389,6 +526,14 @@ public class CorrectionService {
 
 	private String excerpt(String content) {
 		return content.length() <= EXCERPT_LENGTH ? content : content.substring(0, EXCERPT_LENGTH);
+	}
+
+	private String cut(String value, int maxLength) {
+		if (value == null) {
+			return null;
+		}
+		String stripped = value.strip();
+		return stripped.length() > maxLength ? stripped.substring(0, maxLength) : stripped;
 	}
 
 	private String blankToNull(String value) {

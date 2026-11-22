@@ -3,6 +3,7 @@ package com.deary.server.domain.diary.dto.response;
 import com.deary.server.domain.correction.entity.CorrectionBadge;
 import com.deary.server.domain.correction.entity.CorrectionProgress;
 import com.deary.server.domain.profile.entity.Language;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -14,6 +15,8 @@ public record DiaryFindResponse(
 		Language language,
 		List<DiaryPhotoResponse> photos,
 		CorrectionProgress correctionProgress,
-		CorrectionBadge correctionBadge
+		CorrectionBadge correctionBadge,
+		@Schema(description = "AI 교정이 실패해 사람 교정을 기다리는 중인지. true면 실패 안내와 다시 받기 버튼을 보여 준다")
+		boolean aiCorrectionFailed
 ) {
 }

@@ -26,3 +26,13 @@
 - 교정자가 탈퇴하면 그 교정은 삭제되고 요청은 `OPEN`으로 돌아간다. 탈퇴자가 맡고 있던 요청도 풀린다. 이 처리는 `WithdrawalService`에서 사용자 삭제 전에 한다.
 - 일기를 삭제하면 요청·교정·문장별 교정이 cascade로 함께 삭제된다.
 - 교정 보상(우표)은 MVP에 없다.
+
+## AI 교정
+
+- 공급자는 환경변수로 정한다(`AI_CORRECTION_PROVIDER`: `ANTHROPIC`·`OPENAI`·`GEMINI`, `AI_CORRECTION_API_KEY`, `AI_CORRECTION_MODEL`). 공급자나 키가 비어 있으면 AI 교정을 하지 않고, 예약은 설정이 들어올 때까지 남는다. 호출 코드는 `AiCorrectionClient` 하나가 공급자별 요청·응답 형식을 맞춘다.
+- 예약: AI 교정이 켜져 있으면(`AI_CORRECTION` 약관 동의) 기록을 쓸 때 `ai_due_at = 작성 시각 + 기다리는 시간`. 끄면 예약을 지우고, 기다리는 시간을 바꾸면 남은 예약을 다시 계산한다. 새로 켜면 앞으로 쓸 기록부터 예약하고, 이미 쓴 기록은 "AI에게 바로 받기"로 받는다.
+- `AiCorrectionScheduler`가 1분마다 예약 시각이 지났고, 교정 전이며, 사람이 맡고 있지 않은(또는 맡은 시간이 지난) 요청을 처리한다. 숨긴 기록·정지된 작성자의 기록은 건너뛴다.
+- AI가 맡으면 `status = CLAIMED`, `claimed_by = null`, `claim_expires_at = 지금 + AI_CORRECTION_PROCESSING_TIMEOUT`(기본 3분)이다. 이 동안 사람이 교정하기를 누르면 사람이 교정 중일 때와 같이 `CORRECTION_ALREADY_CLAIMED`다. 맡기는 `version` 낙관적 잠금으로 한 번만 성공하고, 외부 호출은 트랜잭션 밖에서 한다. 저장할 때 이미 AI가 맡은 상태가 아니면(사람이 먼저 끝냄) 결과를 버린다.
+- 응답은 모든 문장에 정확히 한 번씩 답해야 하고, 아니면 실패로 본다. 코멘트는 기록 언어로 쓴다. 사람 교정 결과 화면처럼 고친 문장과 코멘트만 남기고, 문장별 고친 이유(`reason`)는 비워 둔다. 모국어로 쓴 기록이면 모든 문장을 바꾸지 않고 코멘트만 남긴 채 교정 완료다.
+- 실패하면 `AI_CORRECTION_RETRY_DELAY`(기본 1분) 뒤 다시 시도하고, `AI_CORRECTION_MAX_ATTEMPTS`(기본 3번)를 다 쓰면 사람 교정을 기다리는 상태로 돌린다(`ai_failed_at`). 푸시 토큰이 있으면 `AI_CORRECTION_FAILED` 푸시를 보내고, 없으면 홈 응답의 `aiCorrectionFailedDiaryId`로 앱을 열 때 한 번 팝업을 띄운 뒤 확인 API로 기록한다. 내 기록 상세의 `aiCorrectionFailed`가 true면 실패 안내와 다시 받기 버튼을 보여 준다.
+- AI 교정(`corrections.ai = true`, `corrector_id = null`)에는 프로필 이동·신고·차단·고마워요가 없고 자동 검수도 하지 않는다. 결과의 교정자는 작성자 본인에게는 작성자의 AI 프로필, 다른 사람에게는 기본 Deary로 보인다. 교정 도착 푸시에는 AI 이름을 쓴다. 홈의 새 교정 표시에 AI 교정도 포함한다.

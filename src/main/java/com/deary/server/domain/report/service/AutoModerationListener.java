@@ -29,6 +29,10 @@ public class AutoModerationListener {
 	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void moderateCorrection(CorrectionCompletedEvent event) {
+		// AI 교정은 신고·숨김 대상이 아니라 검사하지 않는다.
+		if (event.isAi()) {
+			return;
+		}
 		autoModerationService.moderate(ReportTargetType.CORRECTION, event.correctionId());
 	}
 

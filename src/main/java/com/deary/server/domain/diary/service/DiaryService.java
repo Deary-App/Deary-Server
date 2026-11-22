@@ -1,5 +1,6 @@
 package com.deary.server.domain.diary.service;
 
+import com.deary.server.domain.ai.service.AiCorrectionSettingService;
 import com.deary.server.domain.correction.entity.CorrectionBadge;
 import com.deary.server.domain.correction.entity.CorrectionProgress;
 import com.deary.server.domain.correction.entity.CorrectionRequest;
@@ -51,6 +52,7 @@ public class DiaryService {
 	private final DiaryRepository diaryRepository;
 	private final DiaryPhotoRepository diaryPhotoRepository;
 	private final CorrectionRequestRepository correctionRequestRepository;
+	private final AiCorrectionSettingService aiCorrectionSettingService;
 	private final CorrectionService correctionService;
 	private final UserService userService;
 	private final ProfileService profileService;
@@ -80,7 +82,10 @@ public class DiaryService {
 		sentences.forEach(diary::addSentence);
 		try {
 			diaryRepository.saveAndFlush(diary);
-			correctionRequestRepository.saveAndFlush(CorrectionRequest.open(diary));
+			CorrectionRequest correctionRequest = CorrectionRequest.open(diary);
+			aiCorrectionSettingService.findEnabledWaitingDuration(userId)
+					.ifPresent(waiting -> correctionRequest.scheduleAi(diary.getCreatedAt().plus(waiting)));
+			correctionRequestRepository.saveAndFlush(correctionRequest);
 		} catch (DataIntegrityViolationException exception) {
 			throw new CustomException(DiaryErrorCode.ALREADY_WRITTEN_TODAY);
 		}
@@ -112,7 +117,10 @@ public class DiaryService {
 				diary.getLanguage(),
 				photos,
 				progressOf(diary.getId()),
-				correctionService.findAllCorrectionBadge(List.of(diary.getId())).get(diary.getId())
+				correctionService.findAllCorrectionBadge(List.of(diary.getId())).get(diary.getId()),
+				correctionRequestRepository.findCorrectionRequestByDiaryId(diary.getId())
+						.map(CorrectionRequest::isAiFailed)
+						.orElse(false)
 		);
 	}
 

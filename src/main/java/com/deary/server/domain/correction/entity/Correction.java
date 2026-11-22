@@ -42,12 +42,16 @@ public class Correction extends BaseTimeEntity {
 	@Column(name = "hidden_at")
 	private Instant hiddenAt;
 
+	@Column(name = "ai", nullable = false)
+	private boolean ai;
+
 	@OneToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "request_id", nullable = false, unique = true)
 	private CorrectionRequest request;
 
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "corrector_id", nullable = false)
+	// AI 교정이면 비어 있다.
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "corrector_id")
 	private User corrector;
 
 	@OneToMany(mappedBy = "correction", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -63,6 +67,16 @@ public class Correction extends BaseTimeEntity {
 		return new Correction(request, corrector, comment);
 	}
 
+	public static Correction createByAi(CorrectionRequest request, String comment) {
+		Correction correction = new Correction(request, null, comment);
+		correction.ai = true;
+		return correction;
+	}
+
+	public Long getCorrectorId() {
+		return corrector == null ? null : corrector.getId();
+	}
+
 	public void addItem(DiarySentence sentence, boolean changed,
 			String correctedContent, String reason) {
 		items.add(CorrectionItem.create(this, sentence, changed, correctedContent, reason));
@@ -73,9 +87,12 @@ public class Correction extends BaseTimeEntity {
 	}
 
 	/**
-	 * 운영자가 숨긴 교정과 정지된 사용자의 교정은 교정한 본인에게만 보인다.
+	 * 운영자가 숨긴 교정과 정지된 사용자의 교정은 교정한 본인에게만 보인다. AI 교정은 숨긴 경우에만 가린다.
 	 */
 	public boolean isVisibleTo(Long viewerId) {
+		if (ai) {
+			return !isHidden();
+		}
 		return corrector.getId().equals(viewerId) || (!isHidden() && !corrector.isSuspended());
 	}
 
