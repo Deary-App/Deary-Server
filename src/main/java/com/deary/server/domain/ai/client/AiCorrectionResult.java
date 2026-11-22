@@ -14,8 +14,7 @@ public record AiCorrectionResult(
 	public record Item(
 			Long sentenceId,
 			boolean changed,
-			String correctedContent,
-			String reason
+			String correctedContent
 	) {
 	}
 

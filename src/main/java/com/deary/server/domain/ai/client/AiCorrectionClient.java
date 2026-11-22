@@ -160,8 +160,7 @@ public class AiCorrectionClient {
 		root.path("items").forEach(item -> items.add(new AiCorrectionResult.Item(
 				item.path("sentenceId").canConvertToLong() ? item.path("sentenceId").asLong() : null,
 				item.path("changed").asBoolean(false),
-				textOrNull(item.path("correctedContent")),
-				textOrNull(item.path("reason")))));
+				textOrNull(item.path("correctedContent")))));
 		return new AiCorrectionResult(root.path("writtenInNativeLanguage").asBoolean(false),
 				root.path("comment").asString(), items);
 	}
