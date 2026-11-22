@@ -1,7 +1,10 @@
 package com.deary.server.domain.report.service;
 
+import com.deary.server.domain.comment.event.DiaryCommentCreatedEvent;
 import com.deary.server.domain.correction.event.CorrectionCompletedEvent;
 import com.deary.server.domain.diary.event.DiaryCreatedEvent;
+import com.deary.server.domain.diary.event.DiaryPublishedEvent;
+import com.deary.server.domain.group.event.GroupProfileChangedEvent;
 import com.deary.server.domain.profile.event.ProfileImageChangedEvent;
 import com.deary.server.domain.profile.event.ProfileNicknameChangedEvent;
 import com.deary.server.domain.report.entity.ReportTargetType;
@@ -12,7 +15,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * 일기·교정·프로필 사진·닉네임이 저장된 뒤 따로 자동 검수를 돌린다. 검사가 느리거나 실패해도 원래 요청에는 영향이 없다.
+ * 일기·교정·댓글·프로필 사진·닉네임·그룹(이름·그룹 AI)이 저장된 뒤 따로 자동 검수를 돌린다. 검사가 느리거나 실패해도 원래 요청에는 영향이 없다.
  */
 @Component
 @RequiredArgsConstructor
@@ -28,7 +31,29 @@ public class AutoModerationListener {
 
 	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void moderateComment(DiaryCommentCreatedEvent event) {
+		autoModerationService.moderate(ReportTargetType.COMMENT, event.commentId());
+	}
+
+	@Async
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void moderateGroup(GroupProfileChangedEvent event) {
+		autoModerationService.moderateGroup(event.groupId());
+	}
+
+	@Async
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void moderatePublishedDiary(DiaryPublishedEvent event) {
+		autoModerationService.moderate(ReportTargetType.DIARY, event.diaryId());
+	}
+
+	@Async
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void moderateCorrection(CorrectionCompletedEvent event) {
+		// AI 교정은 신고·숨김 대상이 아니라 검사하지 않는다.
+		if (event.isAi()) {
+			return;
+		}
 		autoModerationService.moderate(ReportTargetType.CORRECTION, event.correctionId());
 	}
 

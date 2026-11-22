@@ -114,9 +114,22 @@ public class CorrectionController {
 		return BaseResponse.ok("읽음 처리했습니다.");
 	}
 
-	@Operation(summary = "교정에 반응 보내기", description = "내 기록의 교정에 반응(지금은 THANKS, 고마워요)을 보낸다. 같은 종류를 이미 보냈으면 새로 만들지 않고 처음 보낸 반응을 돌려준다.")
+	@Operation(summary = "AI 교정 실패 안내 확인", description = "앱을 열 때 띄운 \"AI 교정이 실패했어요\" 팝업(홈 응답의 aiCorrectionFailedDiaryId)을 확인했다고 기록한다. 이후 홈 응답에 다시 나오지 않는다.")
+	@ApiResponse(responseCode = "200", description = "처리 성공")
+	@ApiResponse(responseCode = "404", description = "없거나 내 기록이 아님 (DIARY_NOT_FOUND)",
+			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+	@PostMapping("/diaries/{diaryId}/correction/ai-failure/read")
+	public BaseResponse<Void> processAiCorrectionFailureRead(
+			@AuthenticationPrincipal AuthUser authUser,
+			@PathVariable Long diaryId
+	) {
+		correctionService.modifyAiFailureNotified(authUser.userId(), diaryId);
+		return BaseResponse.ok("AI 교정 실패 안내를 확인했습니다.");
+	}
+
+	@Operation(summary = "교정에 반응 보내기", description = "내 기록의 교정에 반응(지금은 THANKS, 고마워요)을 보낸다. 같은 종류를 이미 보냈으면 새로 만들지 않고 처음 보낸 반응을 돌려준다. AI 교정에는 보낼 수 없다.")
 	@ApiResponse(responseCode = "200", description = "보내기 성공(이미 보낸 경우 포함)")
-	@ApiResponse(responseCode = "400", description = "입력 오류 (COMMON_INVALID_INPUT)",
+	@ApiResponse(responseCode = "400", description = "입력 오류 (COMMON_INVALID_INPUT), AI 교정 (CORRECTION_AI_REACTION_NOT_ALLOWED)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
 	@ApiResponse(responseCode = "404", description = "없거나 내 기록이 아님 (DIARY_NOT_FOUND), 결과 없음 (CORRECTION_NOT_FOUND)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))

@@ -20,6 +20,15 @@ public class UserService {
 	private final StorageProperties storageProperties;
 	private final StoragePathPolicy storagePathPolicy;
 
+	/**
+	 * 사용자 행을 잠근 채 조회한다. 호출한 쪽의 트랜잭션이 끝날 때까지 같은 사용자의 다른 잠금 요청은 기다린다.
+	 */
+	@Transactional
+	public User findUserForUpdate(Long userId) {
+		return userRepository.findUserForUpdate(userId)
+				.orElseThrow(() -> new CustomException(UserErrorCode.USER_NOT_FOUND));
+	}
+
 	@Transactional(readOnly = true)
 	public User findUser(Long userId) {
 		return userRepository.findById(userId)
