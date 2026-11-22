@@ -49,6 +49,14 @@ public class Correction extends BaseTimeEntity {
 	@Column(name = "ai_group_id")
 	private Long aiGroupId;
 
+	// AI 교정이면 교정한 시점의 AI 이름·사진. 비어 있으면(이 값을 저장하기 전 교정) 현재 AI 프로필로 보인다.
+	@Column(name = "ai_name", length = 20)
+	private String aiName;
+
+	// 기본 사진이거나 운영자가 내린 사진이면 비어 있다.
+	@Column(name = "ai_image_path")
+	private String aiImagePath;
+
 	@OneToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "request_id", nullable = false, unique = true)
 	private CorrectionRequest request;
@@ -71,10 +79,13 @@ public class Correction extends BaseTimeEntity {
 		return new Correction(request, corrector, comment);
 	}
 
-	public static Correction createByAi(CorrectionRequest request, String comment, Long aiGroupId) {
+	public static Correction createByAi(CorrectionRequest request, String comment, Long aiGroupId, String aiName,
+			String aiImagePath) {
 		Correction correction = new Correction(request, null, comment);
 		correction.ai = true;
 		correction.aiGroupId = aiGroupId;
+		correction.aiName = aiName;
+		correction.aiImagePath = aiImagePath;
 		return correction;
 	}
 

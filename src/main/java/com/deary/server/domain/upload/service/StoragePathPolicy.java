@@ -18,6 +18,21 @@ public class StoragePathPolicy {
 		return isGeneratedPathIn(profileFolder(userId), path);
 	}
 
+	/**
+	 * 그룹 AI 사진은 그룹장이 바뀌거나 탈퇴해도 남도록 그룹 폴더에 둔다(프로필 버킷).
+	 */
+	public String generateGroupAiImagePath(Long groupId) {
+		return groupFolder(groupId) + UUID.randomUUID();
+	}
+
+	public String groupFolder(Long groupId) {
+		return "groups/" + groupId + "/";
+	}
+
+	public boolean isGroupAiImagePath(Long groupId, String path) {
+		return isGeneratedPathIn(groupFolder(groupId), path);
+	}
+
 	public String generateDiaryImagePath(Long userId) {
 		return diaryFolder(userId) + UUID.randomUUID();
 	}

@@ -13,7 +13,7 @@ public record GroupAiProfileModifyRequest(
 		@Size(max = 20, message = "AI 이름은 20자 이하로 입력해 주세요.")
 		String name,
 
-		@Schema(description = "그룹 AI 사진 경로. 그룹장이 프로필 사진 업로드 URL 발급(POST /uploads/profile-image)으로 받은 path. null이면 기본 사진")
+		@Schema(description = "그룹 AI 사진 경로. 그룹 AI 사진 업로드 URL 발급(POST /uploads/groups/{groupId}/ai-image)으로 받은 path이거나 이미 저장된 사진 경로. null이면 기본 사진")
 		@Size(max = 255, message = "AI 사진 경로가 너무 깁니다.")
 		String imagePath,
 

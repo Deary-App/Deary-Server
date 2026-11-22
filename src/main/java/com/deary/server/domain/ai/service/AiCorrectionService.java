@@ -105,7 +105,7 @@ public class AiCorrectionService {
 					? aiProfileService.findGroupAiProfileInfo(target.groupId())
 					: aiProfileService.findAiProfileInfo(authorId);
 			AiCorrectionResult result = aiCorrectionClient.correct(toInput(target, aiProfile));
-			boolean saved = correctionService.completeAiCorrection(requestId, toDraft(target, result), aiProfile.name(),
+			boolean saved = correctionService.completeAiCorrection(requestId, toDraft(target, result), aiProfile,
 					target.groupId());
 			log.info("AI 교정 {} requestId={} diaryId={}", saved ? "완료" : "버림(이미 교정됨)", requestId,
 					target.diaryId());
