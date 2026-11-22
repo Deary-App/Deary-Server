@@ -88,6 +88,15 @@ ai:
     # 사람마다 하루에 받을 수 있는 AI 교정 수(나만 보기 자동 교정 + AI에게 바로 받기). 실패는 세지 않는다
     daily-limit: ${AI_CORRECTION_DAILY_LIMIT:3}
 
+group:
+  # 초대 링크 앞부분. 그룹 코드를 붙여 공유 링크를 만든다
+  invite-url-base: ${GROUP_INVITE_URL_BASE:https://deary.app/g/}
+  max-groups-per-user: 10
+  max-members-per-group: 30
+  # 틀린 그룹 코드를 invite-attempt-window 동안 invite-attempt-limit번까지 넣을 수 있다
+  invite-attempt-limit: 10
+  invite-attempt-window: 10m
+
 push:
   expo:
     enabled: ${PUSH_ENABLED:true}
