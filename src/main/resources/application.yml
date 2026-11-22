@@ -77,7 +77,7 @@ ai:
     # AI 교정 모델 공급자: ANTHROPIC, OPENAI, GEMINI. 공급자나 키가 비어 있으면 AI 교정을 하지 않는다
     provider: ${AI_CORRECTION_PROVIDER:}
     api-key: ${AI_CORRECTION_API_KEY:}
-    # 비우면 공급자 기본 모델(ANTHROPIC claude-opus-5-5, OPENAI gpt-4o-mini, GEMINI gemini-2.5-flash)
+    # 비우면 공급자 기본 모델(ANTHROPIC claude-opus-5-5, OPENAI gpt-6-luna, GEMINI gemini-2.5-flash)
     model: ${AI_CORRECTION_MODEL:}
     # 비우면 공급자 기본 API 주소
     base-url: ${AI_CORRECTION_BASE_URL:}
