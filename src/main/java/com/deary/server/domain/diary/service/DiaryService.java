@@ -2,6 +2,7 @@ package com.deary.server.domain.diary.service;
 
 import com.deary.server.domain.ai.service.AiCorrectionService;
 import com.deary.server.domain.ai.service.AiCorrectionSettingService;
+import com.deary.server.domain.comment.service.DiaryCommentService;
 import com.deary.server.domain.correction.entity.CorrectionBadge;
 import com.deary.server.domain.correction.entity.CorrectionProgress;
 import com.deary.server.domain.correction.entity.CorrectionRequest;
@@ -66,6 +67,7 @@ public class DiaryService {
 	private final AiCorrectionService aiCorrectionService;
 	private final GroupService groupService;
 	private final DiaryLikeService diaryLikeService;
+	private final DiaryCommentService diaryCommentService;
 	private final CorrectionService correctionService;
 	private final UserService userService;
 	private final ProfileService profileService;
@@ -146,7 +148,8 @@ public class DiaryService {
 				correctionService.findAllCorrectionBadge(List.of(diary.getId())).get(diary.getId()),
 				correctionRequest.map(CorrectionRequest::isAiFailed).orElse(false),
 				correctionRequest.map(request -> request.isAiCorrectingAt(now)).orElse(false),
-				diaryLikeService.findDiaryLikeSummary(userId, diary.getId()).likeCount()
+				diaryLikeService.findDiaryLikeSummary(userId, diary.getId()).likeCount(),
+				diaryCommentService.countDiaryComment(diary.getId())
 		);
 	}
 

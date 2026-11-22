@@ -1,6 +1,7 @@
 package com.deary.server.domain.push.service;
 
 import com.deary.server.domain.ai.event.AiNudgeEvent;
+import com.deary.server.domain.comment.event.DiaryCommentCreatedEvent;
 import com.deary.server.domain.correction.event.AiCorrectionFailedEvent;
 import com.deary.server.domain.correction.event.CorrectionCompletedEvent;
 import com.deary.server.domain.correction.event.CorrectionReactionCreatedEvent;
@@ -20,7 +21,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * 교정 도착·고마워요·AI 교정 실패·AI 교정 안내를 받는 사람의 기기로 푸시 알림을 보낸다. 커밋된 뒤 따로 보내서 실패해도 원래 요청에는 영향이 없다.
+ * 교정 도착·고마워요·댓글·AI 교정 실패·AI 교정 안내를 받는 사람의 기기로 푸시 알림을 보낸다. 커밋된 뒤 따로 보내서 실패해도 원래 요청에는 영향이 없다.
  * data.type과 diaryId로 앱이 알림을 눌렀을 때 열 화면을 정한다.
  */
 @Slf4j
@@ -32,6 +33,7 @@ public class PushNotificationListener {
 	private static final String TYPE_CORRECTION_REACTION = "CORRECTION_REACTION";
 	private static final String TYPE_AI_CORRECTION_FAILED = "AI_CORRECTION_FAILED";
 	private static final String TYPE_AI_NUDGE = "AI_NUDGE";
+	private static final String TYPE_COMMENT = "COMMENT";
 
 	private final PushTokenService pushTokenService;
 	private final PushTicketService pushTicketService;
@@ -44,6 +46,19 @@ public class PushNotificationListener {
 		String name = event.isAi() ? event.aiName() : nickname(event.correctorId());
 		send(event.authorId(), name, PushMessage.CORRECTION_COMPLETED,
 				Map.of("type", TYPE_CORRECTION, "diaryId", event.diaryId()));
+	}
+
+	/**
+	 * 내 기록에 댓글이 달리면 작성자에게 알린다. 자기 댓글은 알리지 않는다.
+	 */
+	@Async
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void notifyCommentCreated(DiaryCommentCreatedEvent event) {
+		if (event.diaryAuthorId().equals(event.commenterId())) {
+			return;
+		}
+		send(event.diaryAuthorId(), nickname(event.commenterId()), PushMessage.COMMENT_CREATED,
+				Map.of("type", TYPE_COMMENT, "diaryId", event.diaryId(), "commentId", event.commentId()));
 	}
 
 	@Async

@@ -25,6 +25,8 @@ public record DiaryFindResponse(
 		@Schema(description = "AI가 지금 교정하고 있는지. true면 \"AI가 교정하고 있어요\"를 보여 준다")
 		boolean aiCorrecting,
 		@Schema(description = "좋아요 수(차단한 사람 것도 포함). 나만 보기면 0")
-		long likeCount
+		long likeCount,
+		@Schema(description = "댓글 수(숨김·정지된 사람의 댓글 제외). 나만 보기면 0")
+		long commentCount
 ) {
 }

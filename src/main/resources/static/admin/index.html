@@ -75,7 +75,7 @@ section h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0
   ];
   const STATUS_LABEL = Object.fromEntries(STATUSES);
   const STATUS_BADGE = { PENDING: 'danger', AUTO_HIDDEN: 'danger', HIDDEN: 'warn', SUSPENDED: 'warn', DISMISSED: 'ok' };
-  const TARGET_LABEL = { DIARY: '일기', CORRECTION: '교정', USER: '사용자', GROUP: '그룹' };
+  const TARGET_LABEL = { DIARY: '일기', CORRECTION: '교정', USER: '사용자', GROUP: '그룹', COMMENT: '댓글' };
   const REASON_LABEL = { SPAM: '스팸', ABUSE: '욕설·괴롭힘', SEXUAL: '성적 콘텐츠', PERSONAL_INFO: '개인정보 노출', OTHER: '기타' };
   const app = document.getElementById('app');
   let currentStatus = 'PENDING';
