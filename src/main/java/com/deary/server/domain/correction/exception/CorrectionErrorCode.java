@@ -15,7 +15,8 @@ public enum CorrectionErrorCode implements ErrorCode {
 	CLAIM_NOT_ACTIVE(HttpStatus.CONFLICT, "CORRECTION_CLAIM_NOT_ACTIVE", "교정할 수 있는 시간이 지났어요. 다시 교정하기를 눌러 주세요."),
 	INCOMPLETE_ITEMS(HttpStatus.BAD_REQUEST, "CORRECTION_INCOMPLETE_ITEMS", "모든 문장에 응답해 주세요."),
 	INVALID_ITEM(HttpStatus.BAD_REQUEST, "CORRECTION_INVALID_ITEM", "고친 문장을 입력해 주세요."),
-	CORRECTION_NOT_FOUND(HttpStatus.NOT_FOUND, "CORRECTION_NOT_FOUND", "교정 결과가 아직 없습니다.");
+	CORRECTION_NOT_FOUND(HttpStatus.NOT_FOUND, "CORRECTION_NOT_FOUND", "교정 결과가 아직 없습니다."),
+	AI_CORRECTION_REACTION_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "CORRECTION_AI_REACTION_NOT_ALLOWED", "AI 교정에는 고마워요를 보낼 수 없습니다.");
 
 	private final HttpStatus status;
 	private final String code;
