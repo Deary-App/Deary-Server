@@ -11,6 +11,8 @@ import com.deary.server.domain.diary.dto.response.DiaryPhotoResponse;
 import com.deary.server.domain.diary.dto.response.PublicDiaryFindAllResponse;
 import com.deary.server.domain.group.exception.GroupErrorCode;
 import com.deary.server.domain.group.service.GroupService;
+import com.deary.server.domain.like.service.DiaryLikeService;
+import com.deary.server.domain.like.service.DiaryLikeSummary;
 import com.deary.server.domain.diary.dto.response.PublicDiaryFindResponse;
 import com.deary.server.domain.diary.entity.Diary;
 import com.deary.server.domain.diary.entity.DiaryPhoto;
@@ -49,6 +51,7 @@ public class PublicDiaryService {
 	private final BlockService blockService;
 	private final DiaryVisibilityService diaryVisibilityService;
 	private final GroupService groupService;
+	private final DiaryLikeService diaryLikeService;
 	private final ReportService reportService;
 	private final SupabaseStorageClient storageClient;
 	private final StorageProperties storageProperties;
@@ -56,7 +59,7 @@ public class PublicDiaryService {
 	@Transactional(readOnly = true)
 	public PublicDiaryFindAllResponse findAllPublicDiary(Long userId, Language language, Long cursor, int size) {
 		List<Diary> diaries = diaryRepository.findAllPublicDiary(userId, language, cursor, Limit.of(size + 1));
-		return toPage(diaries, size);
+		return toPage(userId, diaries, size);
 	}
 
 	/**
@@ -68,7 +71,7 @@ public class PublicDiaryService {
 			throw new CustomException(GroupErrorCode.GROUP_NOT_FOUND);
 		}
 		List<Diary> diaries = diaryRepository.findAllGroupDiary(userId, groupId, cursor, Limit.of(size + 1));
-		return toPage(diaries, size);
+		return toPage(userId, diaries, size);
 	}
 
 	@Transactional(readOnly = true)
@@ -78,7 +81,7 @@ public class PublicDiaryService {
 			throw new CustomException(ProfileErrorCode.PROFILE_NOT_FOUND);
 		}
 		List<Diary> diaries = diaryRepository.findAllPublicDiaryByUserId(userId, authorId, cursor, Limit.of(size + 1));
-		return toPage(diaries, size);
+		return toPage(userId, diaries, size);
 	}
 
 	@Transactional(readOnly = true)
@@ -99,6 +102,7 @@ public class PublicDiaryService {
 		Instant now = Instant.now();
 		Optional<CorrectionRequest> request = correctionRequestRepository.findCorrectionRequestByDiaryId(diaryId);
 		boolean mine = diary.isWrittenBy(userId);
+		DiaryLikeSummary like = diaryLikeService.findDiaryLikeSummary(userId, diaryId);
 		return new PublicDiaryFindResponse(
 				diary.getId(),
 				diary.getDiaryDate(),
@@ -113,11 +117,13 @@ public class PublicDiaryService {
 				!mine && correctionService.hasCorrected(userId, diaryId),
 				correctionService.findPublicCorrection(userId, diaryId, mine)
 						.filter(correction -> isVisibleCorrection(userId, correction))
-						.orElse(null)
+						.orElse(null),
+				like.likeCount(),
+				like.likedByMe()
 		);
 	}
 
-	private PublicDiaryFindAllResponse toPage(List<Diary> fetched, int size) {
+	private PublicDiaryFindAllResponse toPage(Long userId, List<Diary> fetched, int size) {
 		boolean hasNext = fetched.size() > size;
 		List<Diary> diaries = hasNext ? fetched.subList(0, size) : fetched;
 		if (diaries.isEmpty()) {
@@ -133,6 +139,7 @@ public class PublicDiaryService {
 				.stream()
 				.collect(Collectors.toMap(request -> request.getDiary().getId(), Function.identity()));
 		Map<String, String> urls = signedUrls(List.copyOf(firstPhotoPaths.values()));
+		Map<Long, DiaryLikeSummary> likes = diaryLikeService.findAllDiaryLikeSummary(userId, diaryIds);
 		Instant now = Instant.now();
 		List<PublicDiaryFindAllResponse.PublicDiaryCard> cards = diaries.stream()
 				.map(diary -> new PublicDiaryFindAllResponse.PublicDiaryCard(
@@ -144,7 +151,9 @@ public class PublicDiaryService {
 						toAuthor(profiles.get(diary.getUser().getId())),
 						requests.containsKey(diary.getId())
 								? requests.get(diary.getId()).progressAt(now)
-								: CorrectionProgress.WAITING))
+								: CorrectionProgress.WAITING,
+						likes.getOrDefault(diary.getId(), DiaryLikeSummary.NONE).likeCount(),
+						likes.getOrDefault(diary.getId(), DiaryLikeSummary.NONE).likedByMe()))
 				.toList();
 		return new PublicDiaryFindAllResponse(cards, hasNext ? diaries.getLast().getId() : null);
 	}
