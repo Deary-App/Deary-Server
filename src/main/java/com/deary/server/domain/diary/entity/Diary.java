@@ -49,6 +49,10 @@ public class Diary extends BaseTimeEntity {
 	@Column(name = "hidden_at")
 	private Instant hiddenAt;
 
+	// true면 전체 공개, false면 나만 보기
+	@Column(name = "is_public", nullable = false)
+	private boolean isPublic;
+
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "user_id", nullable = false)
 	private User user;
@@ -61,16 +65,33 @@ public class Diary extends BaseTimeEntity {
 	@OneToMany(mappedBy = "diary", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<DiarySentence> sentences = new ArrayList<>();
 
-	private Diary(User user, LocalDate diaryDate, String title, String content, Language language) {
+	private Diary(User user, LocalDate diaryDate, String title, String content, Language language, boolean isPublic) {
 		this.user = user;
 		this.diaryDate = diaryDate;
 		this.title = title;
 		this.content = content;
 		this.language = language;
+		this.isPublic = isPublic;
 	}
 
 	public static Diary create(User user, LocalDate diaryDate, String title, String content, Language language) {
-		return new Diary(user, diaryDate, title, content, language);
+		return create(user, diaryDate, title, content, language, true);
+	}
+
+	public static Diary create(User user, LocalDate diaryDate, String title, String content, Language language,
+			boolean isPublic) {
+		return new Diary(user, diaryDate, title, content, language, isPublic);
+	}
+
+	public void changeAudience(boolean isPublic) {
+		this.isPublic = isPublic;
+	}
+
+	/**
+	 * 나만 보기. 작성자만 보고, 사람 교정 없이 AI가 바로 교정한다.
+	 */
+	public boolean isPrivate() {
+		return !isPublic;
 	}
 
 	public void addPhoto(String storagePath, DiaryPhoto.Layout layout) {
@@ -90,10 +111,12 @@ public class Diary extends BaseTimeEntity {
 	}
 
 	/**
-	 * 다른 사용자에게 보여도 되는지. 운영자가 숨긴 글과 정지된 사용자의 글은 작성자 본인에게만 보인다.
+	 * 이 사람이 볼 수 있는지. 보기 권한은 여기 한 곳에서 정하고, 목록 조회는 DiaryRepository의 같은 조건을 쓴다.
+	 * 작성자는 항상 보고, 다른 사람은 전체 공개이면서 운영자가 숨기지 않았고 작성자가 정지되지 않았을 때만 본다.
+	 * 차단 관계와 내가 신고한 기록은 호출하는 쪽에서 따로 뺀다.
 	 */
 	public boolean isVisibleTo(Long viewerId) {
-		return isWrittenBy(viewerId) || (!isHidden() && !user.isSuspended());
+		return isWrittenBy(viewerId) || (isPublic && !isHidden() && !user.isSuspended());
 	}
 
 	public void hide(Instant now) {

@@ -20,6 +20,7 @@ public interface DiaryRepository extends JpaRepository<Diary, Long> {
 			select d from Diary d
 			where (:language is null or d.language = :language)
 			and (:cursor is null or d.id < :cursor)
+			and d.isPublic = true
 			and d.hiddenAt is null
 			and d.user.suspendedAt is null
 			and not exists (
@@ -45,7 +46,7 @@ public interface DiaryRepository extends JpaRepository<Diary, Long> {
 			select d from Diary d
 			where d.user.id = :userId
 			and (:cursor is null or d.id < :cursor)
-			and (d.user.id = :viewerId or (d.hiddenAt is null and d.user.suspendedAt is null))
+			and (d.user.id = :viewerId or (d.isPublic = true and d.hiddenAt is null and d.user.suspendedAt is null))
 			and not exists (
 				select r.id from Report r
 				where r.reporter.id = :viewerId
