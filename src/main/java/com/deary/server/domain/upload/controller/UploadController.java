@@ -28,7 +28,7 @@ public class UploadController {
 
 	private final UploadService uploadService;
 
-	@Operation(summary = "프로필 사진 업로드 URL 발급", description = "앱이 사진을 Storage에 직접 올릴 임시 URL과 저장 경로를 발급한다. 업로드 후 회원가입 정보 저장 시 profileImagePath에 path를 보낸다.")
+	@Operation(summary = "프로필 사진 업로드 URL 발급", description = "앱이 사진을 Storage에 직접 올릴 임시 URL과 저장 경로를 발급한다. 업로드 후 회원가입 정보 저장 시 profileImagePath에, AI 프로필 저장 시 imagePath에 path를 보낸다.")
 	@ApiResponse(responseCode = "200", description = "발급 성공")
 	@ApiResponse(responseCode = "401", description = "인증 실패 (COMMON_UNAUTHORIZED)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
