@@ -1,5 +1,7 @@
 package com.deary.server.domain.report.service;
 
+import com.deary.server.domain.comment.entity.DiaryComment;
+import com.deary.server.domain.comment.repository.DiaryCommentRepository;
 import com.deary.server.domain.correction.entity.Correction;
 import com.deary.server.domain.correction.entity.CorrectionItem;
 import com.deary.server.domain.correction.repository.CorrectionRepository;
@@ -51,6 +53,7 @@ public class ReportModerationService {
 	private final CorrectionRepository correctionRepository;
 	private final ProfileService profileService;
 	private final GroupService groupService;
+	private final DiaryCommentRepository diaryCommentRepository;
 	private final SupabaseStorageClient storageClient;
 	private final StorageProperties storageProperties;
 	private final ApplicationEventPublisher eventPublisher;
@@ -136,6 +139,9 @@ public class ReportModerationService {
 			case CORRECTION -> findCorrection(report).hide(now);
 			case USER -> profileService.findProfile(findTargetUser(report).getId()).hideProfileImage(now);
 			case GROUP -> groupService.resetGroupAiProfile(report.getTargetId());
+			case COMMENT -> diaryCommentRepository.findById(report.getTargetId())
+					.orElseThrow(() -> new CustomException(ReportErrorCode.TARGET_GONE))
+					.hide(now);
 		}
 	}
 
@@ -157,6 +163,7 @@ public class ReportModerationService {
 			// 기본값으로 되돌린 그룹 AI는 원래대로 복구할 수 없어 상태만 대기로 돌린다.
 			case GROUP -> {
 			}
+			case COMMENT -> diaryCommentRepository.findById(report.getTargetId()).ifPresent(DiaryComment::unhide);
 		}
 	}
 
@@ -192,6 +199,9 @@ public class ReportModerationService {
 			case GROUP -> groupService.findGroupModerationContent(targetId)
 					.map(content -> new AutoModerationTarget(content.text(),
 							content.imageUrl() == null ? List.of() : List.of(content.imageUrl())));
+			case COMMENT -> diaryCommentRepository.findById(targetId)
+					.filter(comment -> !comment.isHidden())
+					.map(comment -> new AutoModerationTarget(comment.getContent(), List.of()));
 		};
 	}
 
@@ -257,6 +267,10 @@ public class ReportModerationService {
 					});
 			// 그룹은 자동으로 숨기지 않는다(registerAutoGroupReport).
 			case GROUP -> groupService.findGroupOwner(targetId);
+			case COMMENT -> diaryCommentRepository.findById(targetId).map(comment -> {
+				comment.hide(now);
+				return comment.getUser();
+			});
 		};
 		if (targetUser.isEmpty()) {
 			return;

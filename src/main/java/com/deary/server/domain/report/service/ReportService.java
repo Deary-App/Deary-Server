@@ -1,5 +1,7 @@
 package com.deary.server.domain.report.service;
 
+import com.deary.server.domain.comment.entity.DiaryComment;
+import com.deary.server.domain.comment.repository.DiaryCommentRepository;
 import com.deary.server.domain.correction.entity.Correction;
 import com.deary.server.domain.correction.repository.CorrectionRepository;
 import com.deary.server.domain.diary.entity.Diary;
@@ -35,6 +37,7 @@ public class ReportService {
 	private final DiaryRepository diaryRepository;
 	private final DiaryVisibilityService diaryVisibilityService;
 	private final GroupService groupService;
+	private final DiaryCommentRepository diaryCommentRepository;
 	private final CorrectionRepository correctionRepository;
 	private final UserService userService;
 	private final ProfileService profileService;
@@ -79,6 +82,11 @@ public class ReportService {
 			case CORRECTION -> correctionRepository.findById(targetId).map(Correction::getCorrector);
 			// 멤버만 그룹을 신고할 수 있다.
 			case GROUP -> groupService.isMember(reporterId, targetId) ? groupService.findGroupOwner(targetId) : Optional.empty();
+			// 볼 수 있는 기록에서 내가 볼 수 있는 댓글만 신고할 수 있다.
+			case COMMENT -> diaryCommentRepository.findById(targetId)
+					.filter(comment -> comment.isVisibleTo(reporterId))
+					.filter(comment -> diaryVisibilityService.isVisible(reporterId, comment.getDiary()))
+					.map(DiaryComment::getUser);
 			case USER -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
 					.map(Profile::getUser);
 		};
