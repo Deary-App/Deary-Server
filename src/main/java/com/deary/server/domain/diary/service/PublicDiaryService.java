@@ -1,6 +1,7 @@
 package com.deary.server.domain.diary.service;
 
 import com.deary.server.domain.block.service.BlockService;
+import com.deary.server.domain.comment.service.DiaryCommentService;
 import com.deary.server.domain.correction.dto.response.PublicCorrectionResponse;
 import com.deary.server.domain.correction.entity.CorrectionProgress;
 import com.deary.server.domain.correction.entity.CorrectionRequest;
@@ -52,6 +53,7 @@ public class PublicDiaryService {
 	private final DiaryVisibilityService diaryVisibilityService;
 	private final GroupService groupService;
 	private final DiaryLikeService diaryLikeService;
+	private final DiaryCommentService diaryCommentService;
 	private final ReportService reportService;
 	private final SupabaseStorageClient storageClient;
 	private final StorageProperties storageProperties;
@@ -119,7 +121,8 @@ public class PublicDiaryService {
 						.filter(correction -> isVisibleCorrection(userId, correction))
 						.orElse(null),
 				like.likeCount(),
-				like.likedByMe()
+				like.likedByMe(),
+				diaryCommentService.countDiaryComment(diaryId)
 		);
 	}
 
@@ -140,6 +143,7 @@ public class PublicDiaryService {
 				.collect(Collectors.toMap(request -> request.getDiary().getId(), Function.identity()));
 		Map<String, String> urls = signedUrls(List.copyOf(firstPhotoPaths.values()));
 		Map<Long, DiaryLikeSummary> likes = diaryLikeService.findAllDiaryLikeSummary(userId, diaryIds);
+		Map<Long, Long> commentCounts = diaryCommentService.countAllDiaryComment(diaryIds);
 		Instant now = Instant.now();
 		List<PublicDiaryFindAllResponse.PublicDiaryCard> cards = diaries.stream()
 				.map(diary -> new PublicDiaryFindAllResponse.PublicDiaryCard(
@@ -153,7 +157,8 @@ public class PublicDiaryService {
 								? requests.get(diary.getId()).progressAt(now)
 								: CorrectionProgress.WAITING,
 						likes.getOrDefault(diary.getId(), DiaryLikeSummary.NONE).likeCount(),
-						likes.getOrDefault(diary.getId(), DiaryLikeSummary.NONE).likedByMe()))
+						likes.getOrDefault(diary.getId(), DiaryLikeSummary.NONE).likedByMe(),
+						commentCounts.getOrDefault(diary.getId(), 0L)))
 				.toList();
 		return new PublicDiaryFindAllResponse(cards, hasNext ? diaries.getLast().getId() : null);
 	}

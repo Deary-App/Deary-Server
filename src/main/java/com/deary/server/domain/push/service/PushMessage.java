@@ -15,6 +15,10 @@ enum PushMessage {
 			new Text("고마워요가 도착했어요", "{name} 님이 내 교정에 고마워요를 보냈어요.", "내 교정에 고마워요가 도착했어요."),
 			new Text("ありがとうが届きました", "{name}さんがあなたの添削にありがとうを送りました。", "あなたの添削にありがとうが届きました。"),
 			new Text("You got a thank-you", "{name} sent thanks for your correction.", "Someone sent thanks for your correction.")),
+	COMMENT_CREATED(
+			new Text("댓글이 달렸어요", "{name} 님이 내 기록에 댓글을 남겼어요.", "내 기록에 댓글이 달렸어요."),
+			new Text("コメントが届きました", "{name}さんがあなたの日記にコメントしました。", "あなたの日記にコメントが届きました。"),
+			new Text("New comment", "{name} commented on your diary.", "Someone commented on your diary.")),
 	AI_NUDGE(
 			new Text("교정이 아직 없어요", "AI에게 먼저 받아 볼까요?", "AI에게 먼저 받아 볼까요?"),
 			new Text("まだ添削がありません", "AIに先に添削してもらいませんか？", "AIに先に添削してもらいませんか？"),
