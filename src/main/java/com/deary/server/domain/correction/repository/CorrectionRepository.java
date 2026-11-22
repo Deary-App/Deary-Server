@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -56,6 +57,28 @@ public interface CorrectionRepository extends JpaRepository<Correction, Long> {
 			and c.hiddenAt is null and (corrector is null or corrector.suspendedAt is null)
 			""")
 	List<CorrectionReadState> findAllCorrectionReadStateByDiaryIdIn(@Param("diaryIds") Collection<Long> diaryIds);
+
+	@Modifying(flushAutomatically = true)
+	@Query("update Correction c set c.aiImagePath = null where c.ai = true and c.aiImagePath = :aiImagePath")
+	int updateAllCorrectionAiImagePathNullByAiImagePath(@Param("aiImagePath") String aiImagePath);
+
+	// 그룹 AI 교정이 아닌, 이 사용자 기록의 AI 교정 중 이름이 aiName인 것
+	@Modifying(flushAutomatically = true)
+	@Query("""
+			update Correction c set c.aiName = :newAiName
+			where c.ai = true and c.aiGroupId is null and c.aiName = :aiName
+			and c.request.id in (select r.id from CorrectionRequest r where r.diary.user.id = :userId)
+			""")
+	int updateAllCorrectionAiNameByUserIdAndAiName(@Param("userId") Long userId, @Param("aiName") String aiName,
+			@Param("newAiName") String newAiName);
+
+	@Modifying(flushAutomatically = true)
+	@Query("""
+			update Correction c set c.aiName = :newAiName
+			where c.ai = true and c.aiGroupId = :groupId and c.aiName = :aiName
+			""")
+	int updateAllCorrectionAiNameByAiGroupIdAndAiName(@Param("groupId") Long groupId, @Param("aiName") String aiName,
+			@Param("newAiName") String newAiName);
 
 	@Query("select c.request.id from Correction c where c.corrector.id = :correctorId")
 	List<Long> findAllRequestIdByCorrectorId(@Param("correctorId") Long correctorId);

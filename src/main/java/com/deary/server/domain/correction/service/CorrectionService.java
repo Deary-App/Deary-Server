@@ -1,6 +1,5 @@
 package com.deary.server.domain.correction.service;
 
-import com.deary.server.domain.ai.entity.AiProfile;
 import com.deary.server.domain.ai.entity.AiProfileInfo;
 import com.deary.server.domain.ai.service.AiProfileService;
 import com.deary.server.domain.block.service.BlockService;
@@ -183,7 +182,7 @@ public class CorrectionService {
 		return new CorrectionFindResponse(
 				correction.getId(),
 				diaryId,
-				toCorrector(correction, userId, request.getDiary().getUser().getId()),
+				toCorrector(correction, request.getDiary().getUser().getId()),
 				correction.getComment(),
 				correction.getCreatedAt(),
 				correction.getReadAt(),
@@ -204,7 +203,7 @@ public class CorrectionService {
 						|| Objects.equals(correction.getCorrectorId(), viewerId))
 				.map(correction -> new PublicCorrectionResponse(
 						correction.getId(),
-						toCorrector(correction, viewerId, correction.getRequest().getDiary().getUser().getId()),
+						toCorrector(correction, correction.getRequest().getDiary().getUser().getId()),
 						correction.getComment(),
 						correction.getCreatedAt(),
 						toItems(correction)));
@@ -447,7 +446,8 @@ public class CorrectionService {
 	 * AI 교정 결과를 저장한다. 그사이 AI가 맡은 상태가 아니게 됐으면(사람이 먼저 끝냄 등) 결과를 버리고 false를 돌려준다.
 	 */
 	@Transactional
-	public boolean completeAiCorrection(Long requestId, AiCorrectionDraft draft, String aiName, Long aiGroupId) {
+	public boolean completeAiCorrection(Long requestId, AiCorrectionDraft draft, AiProfileInfo aiProfile,
+			Long aiGroupId) {
 		CorrectionRequest request = correctionRequestRepository.findById(requestId).orElse(null);
 		if (request == null || !request.isClaimedByAi()) {
 			return false;
@@ -455,7 +455,9 @@ public class CorrectionService {
 		Diary diary = request.getDiary();
 		Map<Long, DiarySentence> sentences = diary.getSentences().stream()
 				.collect(Collectors.toMap(DiarySentence::getId, Function.identity()));
-		Correction correction = Correction.createByAi(request, cut(draft.comment(), COMMENT_MAX_LENGTH), aiGroupId);
+		// 교정한 시점의 AI 이름·사진을 함께 저장해, 나중에 AI 프로필을 바꿔도 이 교정은 그대로 보이게 한다.
+		Correction correction = Correction.createByAi(request, cut(draft.comment(), COMMENT_MAX_LENGTH), aiGroupId,
+				aiProfile.name(), aiProfile.imagePath());
 		for (AiCorrectionDraft.Item item : draft.items()) {
 			correction.addItem(
 					sentences.get(item.sentenceId()),
@@ -467,7 +469,7 @@ public class CorrectionService {
 		request.complete(Instant.now());
 		correctionRepository.saveAndFlush(correction);
 		eventPublisher.publishEvent(CorrectionCompletedEvent.byAi(correction.getId(), diary.getId(),
-				diary.getUser().getId(), aiName));
+				diary.getUser().getId(), aiProfile.name()));
 		return true;
 	}
 
@@ -593,23 +595,9 @@ public class CorrectionService {
 		}
 	}
 
-	/**
-	 * AI 교정이면 그룹 AI가 교정한 경우 누구에게나 그 그룹 AI를, 아니면 작성자 본인에게는 작성자의 AI 프로필을,
-	 * 다른 사람에게는 기본 Deary를 보여 준다.
-	 */
-	private CorrectionFindResponse.Corrector toCorrector(Correction correction, Long viewerId, Long authorId) {
-		if (correction.isAi() && correction.getAiGroupId() != null) {
-			AiProfileInfo groupAi = aiProfileService.findGroupAiProfileInfo(correction.getAiGroupId());
-			return new CorrectionFindResponse.Corrector(null, groupAi.name(),
-					aiProfileService.aiProfileImageUrl(groupAi), true);
-		}
+	private CorrectionFindResponse.Corrector toCorrector(Correction correction, Long authorId) {
 		if (correction.isAi()) {
-			if (!authorId.equals(viewerId)) {
-				return new CorrectionFindResponse.Corrector(null, AiProfile.DEFAULT_NAME, null, true);
-			}
-			AiProfileInfo aiProfile = aiProfileService.findAiProfileInfo(authorId);
-			return new CorrectionFindResponse.Corrector(null, aiProfile.name(),
-					aiProfileService.aiProfileImageUrl(aiProfile), true);
+			return toAiCorrector(correction, authorId);
 		}
 		Long correctorId = correction.getCorrectorId();
 		Profile corrector = profileService.findAllProfileById(List.of(correctorId)).get(correctorId);
@@ -618,6 +606,22 @@ public class CorrectionService {
 				corrector == null ? null : corrector.getNickname(),
 				corrector == null ? null : profileService.profileImageUrl(corrector),
 				false);
+	}
+
+	/**
+	 * AI 교정은 보는 사람과 관계없이 교정한 시점의 AI 이름·사진으로 보인다(그룹 AI 교정이면 그룹 AI).
+	 * 이 값을 저장하기 전에 만든 교정은 현재 AI 프로필로 보인다.
+	 */
+	private CorrectionFindResponse.Corrector toAiCorrector(Correction correction, Long authorId) {
+		if (correction.getAiName() != null) {
+			return new CorrectionFindResponse.Corrector(null, correction.getAiName(),
+					aiProfileService.aiProfileImageUrl(correction.getAiImagePath()), true);
+		}
+		AiProfileInfo aiProfile = correction.getAiGroupId() != null
+				? aiProfileService.findGroupAiProfileInfo(correction.getAiGroupId())
+				: aiProfileService.findAiProfileInfo(authorId);
+		return new CorrectionFindResponse.Corrector(null, aiProfile.name(),
+				aiProfileService.aiProfileImageUrl(aiProfile.imagePath()), true);
 	}
 
 	private List<CorrectionFindResponse.Item> toItems(Correction correction) {

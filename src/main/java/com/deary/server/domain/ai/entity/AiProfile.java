@@ -19,7 +19,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * AI 교정 결과에 보일 AI 프로필. 사용자 AI(나에게만 보임)와 그룹 AI(멤버 모두에게 보임)가 있다.
+ * AI 교정 결과에 보일 AI 프로필. 사용자 AI와 그룹 AI가 있다. AI 교정 결과를 보는 사람 모두에게 보인다.
  */
 @Getter
 @Entity
