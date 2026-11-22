@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -33,6 +34,9 @@ public class AiCorrectionSetting extends BaseTimeEntity {
 	@Column(name = "waiting_time", nullable = false, length = 10)
 	private AiWaitingTime waitingTime;
 
+	@Column(name = "nudge_sent_at")
+	private Instant nudgeSentAt;
+
 	@MapsId
 	@OneToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "user_id")
@@ -49,6 +53,14 @@ public class AiCorrectionSetting extends BaseTimeEntity {
 
 	public void modifyWaitingTime(AiWaitingTime waitingTime) {
 		this.waitingTime = waitingTime;
+	}
+
+	public boolean isNudgeSent() {
+		return nudgeSentAt != null;
+	}
+
+	public void markNudgeSent(Instant now) {
+		this.nudgeSentAt = now;
 	}
 
 }
