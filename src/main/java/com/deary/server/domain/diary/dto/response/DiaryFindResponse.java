@@ -13,8 +13,10 @@ public record DiaryFindResponse(
 		String title,
 		String content,
 		Language language,
-		@Schema(description = "공개 범위. true면 전체 공개, false면 나만 보기")
+		@Schema(description = "전체 공개 여부. false이면서 groupIds가 비어 있으면 나만 보기")
 		boolean isPublic,
+		@Schema(description = "공개한 그룹 ID")
+		List<Long> groupIds,
 		List<DiaryPhotoResponse> photos,
 		CorrectionProgress correctionProgress,
 		CorrectionBadge correctionBadge,

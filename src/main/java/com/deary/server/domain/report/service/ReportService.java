@@ -4,6 +4,8 @@ import com.deary.server.domain.correction.entity.Correction;
 import com.deary.server.domain.correction.repository.CorrectionRepository;
 import com.deary.server.domain.diary.entity.Diary;
 import com.deary.server.domain.diary.repository.DiaryRepository;
+import com.deary.server.domain.diary.service.DiaryVisibilityService;
+import com.deary.server.domain.group.service.GroupService;
 import com.deary.server.domain.profile.entity.Profile;
 import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.report.dto.request.ReportSaveRequest;
@@ -31,6 +33,8 @@ public class ReportService {
 
 	private final ReportRepository reportRepository;
 	private final DiaryRepository diaryRepository;
+	private final DiaryVisibilityService diaryVisibilityService;
+	private final GroupService groupService;
 	private final CorrectionRepository correctionRepository;
 	private final UserService userService;
 	private final ProfileService profileService;
@@ -70,9 +74,11 @@ public class ReportService {
 	private Optional<User> findTargetUser(Long reporterId, ReportTargetType targetType, Long targetId) {
 		return switch (targetType) {
 			case DIARY -> diaryRepository.findById(targetId)
-					.filter(diary -> diary.isVisibleTo(reporterId))
+					.filter(diary -> diaryVisibilityService.isVisible(reporterId, diary))
 					.map(Diary::getUser);
 			case CORRECTION -> correctionRepository.findById(targetId).map(Correction::getCorrector);
+			// 멤버만 그룹을 신고할 수 있다.
+			case GROUP -> groupService.isMember(reporterId, targetId) ? groupService.findGroupOwner(targetId) : Optional.empty();
 			case USER -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
 					.map(Profile::getUser);
 		};

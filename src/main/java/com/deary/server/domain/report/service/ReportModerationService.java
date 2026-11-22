@@ -6,6 +6,7 @@ import com.deary.server.domain.correction.repository.CorrectionRepository;
 import com.deary.server.domain.diary.entity.Diary;
 import com.deary.server.domain.diary.entity.DiaryPhoto;
 import com.deary.server.domain.diary.repository.DiaryRepository;
+import com.deary.server.domain.group.service.GroupService;
 import com.deary.server.domain.profile.entity.Profile;
 import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.report.dto.request.ReportModifyRequest;
@@ -49,6 +50,7 @@ public class ReportModerationService {
 	private final DiaryRepository diaryRepository;
 	private final CorrectionRepository correctionRepository;
 	private final ProfileService profileService;
+	private final GroupService groupService;
 	private final SupabaseStorageClient storageClient;
 	private final StorageProperties storageProperties;
 	private final ApplicationEventPublisher eventPublisher;
@@ -133,6 +135,7 @@ public class ReportModerationService {
 			case DIARY -> findDiary(report).hide(now);
 			case CORRECTION -> findCorrection(report).hide(now);
 			case USER -> profileService.findProfile(findTargetUser(report).getId()).hideProfileImage(now);
+			case GROUP -> groupService.resetGroupAiProfile(report.getTargetId());
 		}
 	}
 
@@ -151,6 +154,9 @@ public class ReportModerationService {
 			case USER -> Optional.ofNullable(report.getTargetUser())
 					.map(user -> profileService.findAllProfileById(List.of(user.getId())).get(user.getId()))
 					.ifPresent(Profile::unhideProfileImage);
+			// 기본값으로 되돌린 그룹 AI는 원래대로 복구할 수 없어 상태만 대기로 돌린다.
+			case GROUP -> {
+			}
 		}
 	}
 
@@ -183,6 +189,9 @@ public class ReportModerationService {
 					.map(profile -> storageClient.publicUrl(storageProperties.profileBucket(),
 							profile.getProfileImagePath()))
 					.map(url -> new AutoModerationTarget(null, List.of(url)));
+			case GROUP -> groupService.findGroupModerationContent(targetId)
+					.map(content -> new AutoModerationTarget(content.text(),
+							content.imageUrl() == null ? List.of() : List.of(content.imageUrl())));
 		};
 	}
 
@@ -215,6 +224,15 @@ public class ReportModerationService {
 		saveAutoReport(ReportTargetType.USER, userId, targetUser.get(), reason, detail, status);
 	}
 
+	/**
+	 * 그룹 이름·그룹 AI는 바로 숨기지 않고, 자동 검수에 걸리면 신고함 대기 목록에 올린다.
+	 */
+	@Transactional
+	public void registerAutoGroupReport(Long groupId, ReportReason reason, String detail) {
+		groupService.findGroupOwner(groupId).ifPresent(owner -> saveAutoReport(ReportTargetType.GROUP, groupId, owner,
+				reason, detail, ReportStatus.PENDING));
+	}
+
 	@Transactional(readOnly = true)
 	public Optional<String> findNickname(Long userId) {
 		return Optional.ofNullable(profileService.findAllProfileById(List.of(userId)).get(userId))
@@ -237,6 +255,8 @@ public class ReportModerationService {
 						profile.hideProfileImage(now);
 						return profile.getUser();
 					});
+			// 그룹은 자동으로 숨기지 않는다(registerAutoGroupReport).
+			case GROUP -> groupService.findGroupOwner(targetId);
 		};
 		if (targetUser.isEmpty()) {
 			return;

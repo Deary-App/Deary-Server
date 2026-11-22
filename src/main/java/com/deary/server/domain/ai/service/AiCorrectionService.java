@@ -100,9 +100,13 @@ public class AiCorrectionService {
 		Long requestId = target.requestId();
 		Long authorId = target.authorId();
 		try {
-			AiProfileInfo aiProfile = aiProfileService.findAiProfileInfo(authorId);
+			// 그룹 하나에만 공개한 기록은 그룹 AI, 나머지는 작성자의 AI로 교정한다.
+			AiProfileInfo aiProfile = target.groupId() != null
+					? aiProfileService.findGroupAiProfileInfo(target.groupId())
+					: aiProfileService.findAiProfileInfo(authorId);
 			AiCorrectionResult result = aiCorrectionClient.correct(toInput(target, aiProfile));
-			boolean saved = correctionService.completeAiCorrection(requestId, toDraft(target, result), aiProfile.name());
+			boolean saved = correctionService.completeAiCorrection(requestId, toDraft(target, result), aiProfile.name(),
+					target.groupId());
 			log.info("AI 교정 {} requestId={} diaryId={}", saved ? "완료" : "버림(이미 교정됨)", requestId,
 					target.diaryId());
 		} catch (RuntimeException exception) {

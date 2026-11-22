@@ -45,6 +45,10 @@ public class Correction extends BaseTimeEntity {
 	@Column(name = "ai", nullable = false)
 	private boolean ai;
 
+	// 그룹 하나에만 공개한 기록을 그룹 AI가 교정했으면 그 그룹. 멤버 모두에게 그룹 AI로 보인다.
+	@Column(name = "ai_group_id")
+	private Long aiGroupId;
+
 	@OneToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "request_id", nullable = false, unique = true)
 	private CorrectionRequest request;
@@ -67,9 +71,10 @@ public class Correction extends BaseTimeEntity {
 		return new Correction(request, corrector, comment);
 	}
 
-	public static Correction createByAi(CorrectionRequest request, String comment) {
+	public static Correction createByAi(CorrectionRequest request, String comment, Long aiGroupId) {
 		Correction correction = new Correction(request, null, comment);
 		correction.ai = true;
+		correction.aiGroupId = aiGroupId;
 		return correction;
 	}
 

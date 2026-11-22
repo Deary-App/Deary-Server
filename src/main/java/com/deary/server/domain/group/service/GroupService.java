@@ -1,6 +1,10 @@
 package com.deary.server.domain.group.service;
 
+import com.deary.server.domain.ai.entity.AiProfileInfo;
+import com.deary.server.domain.ai.service.AiProfileService;
+import com.deary.server.domain.group.dto.request.GroupAiProfileModifyRequest;
 import com.deary.server.domain.group.dto.request.GroupSaveRequest;
+import com.deary.server.domain.group.dto.response.GroupAiProfileFindResponse;
 import com.deary.server.domain.group.dto.response.GroupFindAllResponse;
 import com.deary.server.domain.group.dto.response.GroupFindResponse;
 import com.deary.server.domain.group.dto.response.GroupInviteFindResponse;
@@ -9,6 +13,9 @@ import com.deary.server.domain.group.entity.Group;
 import com.deary.server.domain.group.entity.GroupBan;
 import com.deary.server.domain.group.entity.GroupMember;
 import com.deary.server.domain.group.entity.GroupRole;
+import com.deary.server.domain.group.event.GroupDeletedEvent;
+import com.deary.server.domain.group.event.GroupMemberLeftEvent;
+import com.deary.server.domain.group.event.GroupProfileChangedEvent;
 import com.deary.server.domain.group.exception.GroupErrorCode;
 import com.deary.server.domain.group.repository.GroupBanRepository;
 import com.deary.server.domain.group.repository.GroupMemberRepository;
@@ -19,12 +26,17 @@ import com.deary.server.domain.user.entity.User;
 import com.deary.server.domain.user.service.UserService;
 import com.deary.server.global.exception.CustomException;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +59,8 @@ public class GroupService {
 	private final GroupInviteAttemptLimiter inviteAttemptLimiter;
 	private final UserService userService;
 	private final ProfileService profileService;
+	private final ApplicationEventPublisher eventPublisher;
+	private final AiProfileService aiProfileService;
 
 	@Transactional
 	public GroupFindResponse generateGroup(Long userId, GroupSaveRequest request) {
@@ -58,6 +72,7 @@ public class GroupService {
 		}
 		Group group = groupRepository.save(Group.create(name, newInviteCode()));
 		GroupMember owner = groupMemberRepository.save(GroupMember.create(group, user, GroupRole.OWNER));
+		eventPublisher.publishEvent(new GroupProfileChangedEvent(group.getId()));
 		return toResponse(group, owner, 1);
 	}
 
@@ -80,6 +95,67 @@ public class GroupService {
 	}
 
 	@Transactional(readOnly = true)
+	public Set<Long> findAllMyGroupId(Long userId) {
+		return Set.copyOf(groupMemberRepository.findAllGroupIdByUserId(userId));
+	}
+
+	/**
+	 * 기록을 공개할 그룹. 모두 내가 멤버인 그룹이어야 하고, 아니면 GROUP_NOT_FOUND다.
+	 */
+	@Transactional(readOnly = true)
+	public List<Group> findAllJoinedGroup(Long userId, Collection<Long> groupIds) {
+		Map<Long, Group> groups = groupMemberRepository.findAllGroupMemberByUserId(userId).stream()
+				.map(GroupMember::getGroup)
+				.filter(group -> !group.isDeleted())
+				.collect(Collectors.toMap(Group::getId, Function.identity()));
+		return groupIds.stream().distinct()
+				.map(groupId -> Optional.ofNullable(groups.get(groupId))
+						.orElseThrow(() -> new CustomException(GroupErrorCode.GROUP_NOT_FOUND)))
+				.toList();
+	}
+
+	/**
+	 * 삭제되지 않은 그룹의 그룹장. 그룹 신고의 대상 사용자로 쓴다.
+	 */
+	@Transactional(readOnly = true)
+	public Optional<User> findGroupOwner(Long groupId) {
+		return groupMemberRepository.findAllGroupMemberByGroupId(groupId).stream()
+				.filter(GroupMember::isOwner)
+				.filter(owner -> !owner.getGroup().isDeleted())
+				.map(GroupMember::getUser)
+				.findFirst();
+	}
+
+	/**
+	 * 자동 검수에 보낼 그룹 이름·그룹 AI 내용. 삭제된 그룹이면 비어 있다.
+	 */
+	@Transactional(readOnly = true)
+	public Optional<GroupModerationContent> findGroupModerationContent(Long groupId) {
+		return groupRepository.findById(groupId)
+				.filter(group -> !group.isDeleted())
+				.map(group -> {
+					AiProfileInfo ai = aiProfileService.findGroupAiProfileInfo(groupId);
+					String text = group.getName() + "\n" + ai.name() + (ai.customTone() == null ? "" : "\n" + ai.customTone());
+					return new GroupModerationContent(text, aiProfileService.aiProfileImageUrl(ai));
+				});
+	}
+
+	/**
+	 * 운영자가 그룹 신고를 숨김 처리하면 그룹 AI를 기본값으로 되돌린다. 그룹 이름은 숨길 수 없어 그대로 둔다.
+	 */
+	@Transactional
+	public void resetGroupAiProfile(Long groupId) {
+		aiProfileService.resetGroupAiProfile(groupId);
+	}
+
+	@Transactional(readOnly = true)
+	public boolean isMember(Long userId, Long groupId) {
+		return groupMemberRepository.findGroupMemberByGroupIdAndUserId(groupId, userId)
+				.filter(member -> !member.getGroup().isDeleted())
+				.isPresent();
+	}
+
+	@Transactional(readOnly = true)
 	public GroupFindResponse findGroup(Long userId, Long groupId) {
 		GroupMember membership = findMembership(userId, groupId);
 		return toResponse(membership.getGroup(), membership, groupMemberRepository.countGroupMemberByGroupId(groupId));
@@ -89,7 +165,28 @@ public class GroupService {
 	public GroupFindResponse modifyGroupName(Long userId, Long groupId, GroupSaveRequest request) {
 		GroupMember owner = findOwnerMembership(userId, groupId);
 		owner.getGroup().rename(validName(request.name()));
+		eventPublisher.publishEvent(new GroupProfileChangedEvent(groupId));
 		return toResponse(owner.getGroup(), owner, groupMemberRepository.countGroupMemberByGroupId(groupId));
+	}
+
+	@Transactional(readOnly = true)
+	public GroupAiProfileFindResponse findGroupAiProfile(Long userId, Long groupId) {
+		GroupMember membership = findMembership(userId, groupId);
+		return toAiProfileResponse(membership, aiProfileService.findGroupAiProfileInfo(groupId));
+	}
+
+	/**
+	 * 그룹 AI(이름·사진·말투)와 기다리는 시간을 바꾼다. 그룹장만 할 수 있고, 저장한 뒤 자동 검수를 한다.
+	 */
+	@Transactional
+	public GroupAiProfileFindResponse modifyGroupAiProfile(Long userId, Long groupId, GroupAiProfileModifyRequest request) {
+		GroupMember owner = findOwnerMembership(userId, groupId);
+		Group group = owner.getGroup();
+		AiProfileInfo info = aiProfileService.modifyGroupAiProfile(userId, group, request.name(), request.imagePath(),
+				request.tone(), request.customTone());
+		group.changeAiWaitingTime(request.waitingTime());
+		eventPublisher.publishEvent(new GroupProfileChangedEvent(groupId));
+		return toAiProfileResponse(owner, info);
 	}
 
 	/**
@@ -136,6 +233,8 @@ public class GroupService {
 			throw new CustomException(GroupErrorCode.CANNOT_REMOVE_OWNER);
 		}
 		groupMemberRepository.delete(member);
+		groupMemberRepository.flush();
+		eventPublisher.publishEvent(new GroupMemberLeftEvent(groupId, memberUserId));
 		if (!groupBanRepository.existsGroupBanByGroupIdAndUserId(groupId, memberUserId)) {
 			groupBanRepository.save(GroupBan.create(owner.getGroup(), member.getUser()));
 		}
@@ -148,6 +247,8 @@ public class GroupService {
 			throw new CustomException(GroupErrorCode.OWNER_CANNOT_LEAVE);
 		}
 		groupMemberRepository.delete(membership);
+		groupMemberRepository.flush();
+		eventPublisher.publishEvent(new GroupMemberLeftEvent(groupId, userId));
 	}
 
 	/**
@@ -182,17 +283,31 @@ public class GroupService {
 	 */
 	@Transactional
 	public void handleMemberWithdrawal(Long userId) {
-		groupMemberRepository.findAllGroupMemberByUserId(userId).stream()
+		// 그룹 삭제가 영속성 컨텍스트를 비우므로, 그룹 ID만 모은 뒤 그룹마다 새로 조회해 처리한다.
+		List<Long> ownedGroupIds = groupMemberRepository.findAllGroupMemberByUserId(userId).stream()
 				.filter(GroupMember::isOwner)
-				.forEach(owner -> groupMemberRepository.findAllGroupMemberByGroupId(owner.getGroup().getId()).stream()
-						.filter(member -> !member.getUser().getId().equals(userId))
-						.findFirst()
-						.ifPresentOrElse(GroupMember::promoteToOwner, () -> deleteGroup(owner.getGroup())));
+				.map(owner -> owner.getGroup().getId())
+				.toList();
+		for (Long groupId : ownedGroupIds) {
+			groupMemberRepository.findAllGroupMemberByGroupId(groupId).stream()
+					.filter(member -> !member.getUser().getId().equals(userId))
+					.findFirst()
+					.ifPresentOrElse(
+							member -> {
+								member.promoteToOwner();
+								groupMemberRepository.flush();
+							},
+							() -> groupRepository.findById(groupId).ifPresent(this::deleteGroup));
+		}
 	}
 
 	private void deleteGroup(Group group) {
+		List<Long> memberUserIds = groupMemberRepository.findAllGroupMemberByGroupId(group.getId()).stream()
+				.map(member -> member.getUser().getId())
+				.toList();
 		group.delete(Instant.now());
 		groupMemberRepository.deleteAllGroupMemberByGroupId(group.getId());
+		eventPublisher.publishEvent(new GroupDeletedEvent(group.getId(), memberUserIds));
 	}
 
 	private Group findInvitedGroup(Long userId, String inviteCode) {
@@ -256,6 +371,11 @@ public class GroupService {
 	private GroupFindResponse toResponse(Group group, GroupMember membership, long memberCount) {
 		return new GroupFindResponse(group.getId(), group.getName(), memberCount, membership.getRole(),
 				group.getInviteCode(), groupProperties.inviteUrlBase() + group.getInviteCode());
+	}
+
+	private GroupAiProfileFindResponse toAiProfileResponse(GroupMember membership, AiProfileInfo info) {
+		return new GroupAiProfileFindResponse(info.name(), info.imagePath(), aiProfileService.aiProfileImageUrl(info),
+				info.tone(), info.customTone(), membership.getGroup().getAiWaitingTime(), membership.isOwner());
 	}
 
 	private GroupMemberFindAllResponse.Member toMember(GroupMember member, Profile profile) {
