@@ -22,7 +22,13 @@ public interface CorrectionRepository extends JpaRepository<Correction, Long> {
 			""")
 	Optional<Correction> findCorrectionWithItemsByDiaryId(@Param("diaryId") Long diaryId);
 
-	boolean existsCorrectionByRequestDiaryIdAndCorrectorId(Long diaryId, Long correctorId);
+	// Correction.getCorrectorId() 때문에 이름으로 만든 쿼리가 corrector.id로 풀리지 않아 직접 쓴다.
+	@Query("""
+			select count(c) > 0 from Correction c
+			where c.request.diary.id = :diaryId and c.corrector.id = :correctorId
+			""")
+	boolean existsCorrectionByRequestDiaryIdAndCorrectorId(@Param("diaryId") Long diaryId,
+			@Param("correctorId") Long correctorId);
 
 	@Query("""
 			select count(c) > 0 from Correction c
