@@ -16,8 +16,8 @@ public record DiaryFindAllByMonthResponse(
 			Long diaryId,
 			LocalDate diaryDate,
 			String title,
-			@Schema(description = "공개 범위. true면 전체 공개, false면 나만 보기")
-			boolean isPublic,
+			@Schema(description = "나만 보기인지(전체 공개도 아니고 공개한 그룹도 없음)")
+			boolean isPrivate,
 			String firstPhotoUrl,
 			CorrectionProgress correctionProgress,
 			CorrectionBadge correctionBadge

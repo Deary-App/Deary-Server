@@ -8,4 +8,6 @@ public interface AiProfileRepository extends JpaRepository<AiProfile, Long> {
 
 	Optional<AiProfile> findAiProfileByUserId(Long userId);
 
+	Optional<AiProfile> findAiProfileByGroupId(Long groupId);
+
 }

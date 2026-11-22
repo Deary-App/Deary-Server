@@ -23,12 +23,20 @@ public record DiarySaveRequest(
 		@Size(min = 1, max = 3, message = "사진은 1~3장 붙여 주세요.")
 		List<@Valid @NotNull Photo> photos,
 
-		@Schema(description = "공개 범위. true면 전체 공개, false면 나만 보기(보내자마자 AI가 교정, 하루 3번 안에서). 비우면 전체 공개")
-		Boolean isPublic
+		@Schema(description = "전체 공개 여부. 비우면 true. groupIds와 함께 고를 수 있고, false이면서 groupIds가 비어 있으면 나만 보기(보내자마자 AI가 교정, 하루 3번 안에서)")
+		Boolean isPublic,
+
+		@Schema(description = "공개할 그룹 ID(내가 멤버인 그룹). 비우면 그룹 공개 없음")
+		@Size(max = 10, message = "그룹은 10개까지 고를 수 있어요.")
+		List<@NotNull Long> groupIds
 ) {
 
 	public boolean publicOrDefault() {
 		return isPublic == null || isPublic;
+	}
+
+	public List<Long> groupIdsOrEmpty() {
+		return groupIds == null ? List.of() : groupIds;
 	}
 
 	public record Photo(

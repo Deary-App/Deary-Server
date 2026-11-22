@@ -9,6 +9,8 @@ import com.deary.server.domain.correction.service.CorrectionService;
 import com.deary.server.domain.diary.dto.response.DiaryAuthorResponse;
 import com.deary.server.domain.diary.dto.response.DiaryPhotoResponse;
 import com.deary.server.domain.diary.dto.response.PublicDiaryFindAllResponse;
+import com.deary.server.domain.group.exception.GroupErrorCode;
+import com.deary.server.domain.group.service.GroupService;
 import com.deary.server.domain.diary.dto.response.PublicDiaryFindResponse;
 import com.deary.server.domain.diary.entity.Diary;
 import com.deary.server.domain.diary.entity.DiaryPhoto;
@@ -45,6 +47,8 @@ public class PublicDiaryService {
 	private final ProfileService profileService;
 	private final CorrectionService correctionService;
 	private final BlockService blockService;
+	private final DiaryVisibilityService diaryVisibilityService;
+	private final GroupService groupService;
 	private final ReportService reportService;
 	private final SupabaseStorageClient storageClient;
 	private final StorageProperties storageProperties;
@@ -52,6 +56,18 @@ public class PublicDiaryService {
 	@Transactional(readOnly = true)
 	public PublicDiaryFindAllResponse findAllPublicDiary(Long userId, Language language, Long cursor, int size) {
 		List<Diary> diaries = diaryRepository.findAllPublicDiary(userId, language, cursor, Limit.of(size + 1));
+		return toPage(diaries, size);
+	}
+
+	/**
+	 * 그룹 탭. 멤버만 볼 수 있고, 멤버가 아니면 그룹이 없는 것과 같이 응답한다.
+	 */
+	@Transactional(readOnly = true)
+	public PublicDiaryFindAllResponse findAllGroupDiary(Long userId, Long groupId, Long cursor, int size) {
+		if (!groupService.isMember(userId, groupId)) {
+			throw new CustomException(GroupErrorCode.GROUP_NOT_FOUND);
+		}
+		List<Diary> diaries = diaryRepository.findAllGroupDiary(userId, groupId, cursor, Limit.of(size + 1));
 		return toPage(diaries, size);
 	}
 
@@ -70,7 +86,7 @@ public class PublicDiaryService {
 		Diary diary = diaryRepository.findById(diaryId)
 				.orElseThrow(() -> new CustomException(DiaryErrorCode.DIARY_NOT_FOUND));
 		Long authorId = diary.getUser().getId();
-		if (!diary.isVisibleTo(userId)
+		if (!diaryVisibilityService.isVisible(userId, diary)
 				|| blockService.isBlockedBetween(userId, authorId)
 				|| reportService.hasReported(userId, ReportTargetType.DIARY, diaryId)) {
 			throw new CustomException(DiaryErrorCode.DIARY_NOT_FOUND);

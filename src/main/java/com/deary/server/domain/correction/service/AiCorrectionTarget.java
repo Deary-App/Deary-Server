@@ -10,7 +10,9 @@ public record AiCorrectionTarget(
 		Long diaryId,
 		Long authorId,
 		String title,
-		List<Sentence> sentences
+		List<Sentence> sentences,
+		// 그룹 하나에만 공개한 기록이면 그 그룹(그룹 AI가 교정). 아니면 null(작성자의 AI)
+		Long groupId
 ) {
 
 	public record Sentence(

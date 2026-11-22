@@ -47,7 +47,7 @@ public class PublicDiaryController {
 		return BaseResponse.ok("공개 기록을 조회했습니다.", publicDiaryService.findAllPublicDiary(authUser.userId(), language, cursor, size));
 	}
 
-	@Operation(summary = "공개 기록 상세", description = "공개 일기의 본문·사진 전체·작성자·교정 진행 상태와 내가 지금 교정할 수 있는지를 조회한다. 교정이 완료됐으면 correction에 문장별 교정 결과·교정자·전체 코멘트가 들어가고, 아니면 null이다. 이 조회는 작성자의 읽음 처리를 하지 않는다. 차단 관계(양방향)인 작성자의 기록이나 내가 신고한 기록은 DIARY_NOT_FOUND로 응답하고, 차단 관계인 교정자의 교정이나 내가 신고한 교정은 correction이 null이다.")
+	@Operation(summary = "공개 기록 상세", description = "볼 수 있는 일기(전체 공개, 또는 내가 멤버인 그룹에 공개)의 본문·사진 전체·작성자·교정 진행 상태와 내가 지금 교정할 수 있는지를 조회한다. 교정이 완료됐으면 correction에 문장별 교정 결과·교정자·전체 코멘트가 들어가고, 아니면 null이다. 이 조회는 작성자의 읽음 처리를 하지 않는다. 차단 관계(양방향)인 작성자의 기록이나 내가 신고한 기록은 DIARY_NOT_FOUND로 응답하고, 차단 관계인 교정자의 교정이나 내가 신고한 교정은 correction이 null이다.")
 	@ApiResponse(responseCode = "200", description = "조회 성공")
 	@ApiResponse(responseCode = "404", description = "삭제됐거나 없는 기록, 차단 관계이거나 내가 신고한 기록 (DIARY_NOT_FOUND)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
@@ -59,7 +59,7 @@ public class PublicDiaryController {
 		return BaseResponse.ok("공개 기록을 조회했습니다.", publicDiaryService.findPublicDiary(authUser.userId(), diaryId));
 	}
 
-	@Operation(summary = "사용자 공개 기록 목록", description = "한 사용자의 공개 일기를 최신순으로 조회한다. 내가 신고한 일기는 빠진다.")
+	@Operation(summary = "사용자 공개 기록 목록", description = "한 사용자의 전체 공개 일기를(그룹·나만 보기 기록은 빠짐) 최신순으로 조회한다. 내가 신고한 일기는 빠진다.")
 	@ApiResponse(responseCode = "200", description = "조회 성공")
 	@ApiResponse(responseCode = "404", description = "없거나 차단 관계인 사용자 (PROFILE_NOT_FOUND)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
@@ -71,6 +71,20 @@ public class PublicDiaryController {
 			@RequestParam(defaultValue = "20") @Min(value = 1, message = "size는 1 이상이어야 합니다.") @Max(value = 50, message = "size는 50 이하여야 합니다.") int size
 	) {
 		return BaseResponse.ok("공개 기록을 조회했습니다.", publicDiaryService.findAllPublicDiaryByUser(authUser.userId(), userId, cursor, size));
+	}
+
+	@Operation(summary = "그룹 기록 목록", description = "탐색의 그룹 탭. 그 그룹에 공개한 기록을 최신순으로 조회한다(언어 필터 없음). 멤버만 볼 수 있고, 멤버는 언어와 상관없이 교정할 수 있다. 차단 관계인 사용자의 기록과 내가 신고한 기록은 빠진다.")
+	@ApiResponse(responseCode = "200", description = "조회 성공")
+	@ApiResponse(responseCode = "404", description = "없거나 내가 멤버가 아닌 그룹 (GROUP_NOT_FOUND)",
+			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+	@GetMapping("/groups/{groupId}/diaries")
+	public BaseResponse<PublicDiaryFindAllResponse> readAllGroupDiary(
+			@AuthenticationPrincipal AuthUser authUser,
+			@PathVariable Long groupId,
+			@RequestParam(required = false) Long cursor,
+			@RequestParam(defaultValue = "20") @Min(value = 1, message = "size는 1 이상이어야 합니다.") @Max(value = 50, message = "size는 50 이하여야 합니다.") int size
+	) {
+		return BaseResponse.ok("그룹 기록을 조회했습니다.", publicDiaryService.findAllGroupDiary(authUser.userId(), groupId, cursor, size));
 	}
 
 }

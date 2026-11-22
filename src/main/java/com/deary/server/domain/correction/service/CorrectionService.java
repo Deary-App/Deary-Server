@@ -30,6 +30,7 @@ import com.deary.server.domain.diary.dto.response.DiaryAuthorResponse;
 import com.deary.server.domain.diary.entity.Diary;
 import com.deary.server.domain.diary.entity.DiarySentence;
 import com.deary.server.domain.diary.exception.DiaryErrorCode;
+import com.deary.server.domain.diary.service.DiaryVisibilityService;
 import com.deary.server.domain.profile.entity.Profile;
 import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.report.entity.ReportTargetType;
@@ -80,6 +81,7 @@ public class CorrectionService {
 	private final CorrectionReactionRepository correctionReactionRepository;
 	private final ApplicationEventPublisher eventPublisher;
 	private final AiProfileService aiProfileService;
+	private final DiaryVisibilityService diaryVisibilityService;
 
 	@Transactional
 	public CorrectionClaimResponse handleClaim(Long userId, Long diaryId) {
@@ -230,7 +232,7 @@ public class CorrectionService {
 				.map(correction -> {
 					Diary diary = correction.getRequest().getDiary();
 					Profile author = authors.get(diary.getUser().getId());
-					boolean locked = !diary.isVisibleTo(userId);
+					boolean locked = !diaryVisibilityService.isVisible(userId, diary);
 					return new CorrectionFindAllResponse.Activity(
 							correction.getId(),
 							diary.getId(),
@@ -407,13 +409,23 @@ public class CorrectionService {
 		}
 		Instant now = Instant.now();
 		Diary diary = request.getDiary();
-		if (request.getClaimedBy() != null && !diary.isVisibleTo(request.getClaimedBy().getId())) {
+		if (request.getClaimedBy() != null && !diaryVisibilityService.isVisible(request.getClaimedBy().getId(), diary)) {
 			request.release();
 		}
 		if (request.isAiCorrectingAt(now)) {
 			return;
 		}
 		request.scheduleAi(diary.isPrivate() || waitingTime == null ? null : diary.getCreatedAt().plus(waitingTime));
+	}
+
+	/**
+	 * 이 사람이 맡고 있는 교정 중 더 볼 수 없게 된 것(그룹을 나감 등)을 푼다.
+	 */
+	@Transactional
+	public void removeAllInvisibleClaim(Long userId) {
+		correctionRequestRepository.findAllCorrectionRequestByClaimedById(userId).stream()
+				.filter(request -> !diaryVisibilityService.isVisible(userId, request.getDiary()))
+				.forEach(CorrectionRequest::release);
 	}
 
 	@Transactional(readOnly = true)
@@ -435,7 +447,7 @@ public class CorrectionService {
 	 * AI 교정 결과를 저장한다. 그사이 AI가 맡은 상태가 아니게 됐으면(사람이 먼저 끝냄 등) 결과를 버리고 false를 돌려준다.
 	 */
 	@Transactional
-	public boolean completeAiCorrection(Long requestId, AiCorrectionDraft draft, String aiName) {
+	public boolean completeAiCorrection(Long requestId, AiCorrectionDraft draft, String aiName, Long aiGroupId) {
 		CorrectionRequest request = correctionRequestRepository.findById(requestId).orElse(null);
 		if (request == null || !request.isClaimedByAi()) {
 			return false;
@@ -443,7 +455,7 @@ public class CorrectionService {
 		Diary diary = request.getDiary();
 		Map<Long, DiarySentence> sentences = diary.getSentences().stream()
 				.collect(Collectors.toMap(DiarySentence::getId, Function.identity()));
-		Correction correction = Correction.createByAi(request, cut(draft.comment(), COMMENT_MAX_LENGTH));
+		Correction correction = Correction.createByAi(request, cut(draft.comment(), COMMENT_MAX_LENGTH), aiGroupId);
 		for (AiCorrectionDraft.Item item : draft.items()) {
 			correction.addItem(
 					sentences.get(item.sentenceId()),
@@ -545,11 +557,11 @@ public class CorrectionService {
 	}
 
 	private void validateVisible(Long userId, Diary diary) {
-		// 교정하던 중 작성자가 나만 보기로 바꾼 경우. 앱은 "작성자가 공개 범위를 바꿔서 교정이 취소됐어요" 팝업 뒤 이전 화면으로 간다.
-		if (diary.isPrivate() && !diary.isWrittenBy(userId)) {
+		// 교정하던 중 작성자가 공개 범위를 바꿔 더 볼 수 없는 경우. 앱은 "작성자가 공개 범위를 바꿔서 교정이 취소됐어요" 팝업 뒤 이전 화면으로 간다.
+		if (diaryVisibilityService.isHiddenByAudience(userId, diary)) {
 			throw new CustomException(CorrectionErrorCode.AUDIENCE_CHANGED);
 		}
-		if (!diary.isVisibleTo(userId)
+		if (!diaryVisibilityService.isVisible(userId, diary)
 				|| blockService.isBlockedBetween(userId, diary.getUser().getId())
 				|| reportService.hasReported(userId, ReportTargetType.DIARY, diary.getId())) {
 			throw new CustomException(DiaryErrorCode.DIARY_NOT_FOUND);
@@ -582,9 +594,15 @@ public class CorrectionService {
 	}
 
 	/**
-	 * AI 교정이면 작성자 본인에게는 작성자의 AI 프로필을, 다른 사람에게는 기본 Deary를 보여 준다.
+	 * AI 교정이면 그룹 AI가 교정한 경우 누구에게나 그 그룹 AI를, 아니면 작성자 본인에게는 작성자의 AI 프로필을,
+	 * 다른 사람에게는 기본 Deary를 보여 준다.
 	 */
 	private CorrectionFindResponse.Corrector toCorrector(Correction correction, Long viewerId, Long authorId) {
+		if (correction.isAi() && correction.getAiGroupId() != null) {
+			AiProfileInfo groupAi = aiProfileService.findGroupAiProfileInfo(correction.getAiGroupId());
+			return new CorrectionFindResponse.Corrector(null, groupAi.name(),
+					aiProfileService.aiProfileImageUrl(groupAi), true);
+		}
 		if (correction.isAi()) {
 			if (!authorId.equals(viewerId)) {
 				return new CorrectionFindResponse.Corrector(null, AiProfile.DEFAULT_NAME, null, true);
@@ -647,7 +665,7 @@ public class CorrectionService {
 				.map(sentence -> new AiCorrectionTarget.Sentence(sentence.getId(), sentence.getContent()))
 				.toList();
 		return new AiCorrectionTarget(request.getId(), diary.getId(), diary.getUser().getId(), diary.getTitle(),
-				sentences);
+				sentences, diary.findOnlyGroupId().orElse(null));
 	}
 
 	private String cut(String value, int maxLength) {

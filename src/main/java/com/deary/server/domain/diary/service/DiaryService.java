@@ -21,6 +21,8 @@ import com.deary.server.domain.diary.event.DiaryPublishedEvent;
 import com.deary.server.domain.diary.exception.DiaryErrorCode;
 import com.deary.server.domain.diary.repository.DiaryPhotoRepository;
 import com.deary.server.domain.diary.repository.DiaryRepository;
+import com.deary.server.domain.group.entity.Group;
+import com.deary.server.domain.group.service.GroupService;
 import com.deary.server.domain.profile.entity.Profile;
 import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.upload.service.StoragePathPolicy;
@@ -30,10 +32,12 @@ import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
 import com.deary.server.global.storage.SupabaseStorageClient;
 import java.time.DateTimeException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +45,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -58,6 +63,7 @@ public class DiaryService {
 	private final CorrectionRequestRepository correctionRequestRepository;
 	private final AiCorrectionSettingService aiCorrectionSettingService;
 	private final AiCorrectionService aiCorrectionService;
+	private final GroupService groupService;
 	private final CorrectionService correctionService;
 	private final UserService userService;
 	private final ProfileService profileService;
@@ -76,21 +82,23 @@ public class DiaryService {
 			throw new CustomException(DiaryErrorCode.ALREADY_WRITTEN_TODAY);
 		}
 		validatePhotos(userId, request.photos());
+		List<Group> groups = groupService.findAllJoinedGroup(userId, request.groupIdsOrEmpty());
 		List<String> sentences = sentenceSplitter.split(request.content());
 		if (sentences.isEmpty()) {
 			throw new CustomException(DiaryErrorCode.EMPTY_CONTENT);
 		}
 		Diary diary = Diary.create(user, today, request.title().strip(), request.content().strip(),
 				profile.getLearningLanguage(), request.publicOrDefault());
+		diary.changeAudience(request.publicOrDefault(), groups);
 		request.photos().forEach(photo -> diary.addPhoto(photo.path(), new DiaryPhoto.Layout(
 				photo.positionX(), photo.positionY(), photo.scale(), photo.rotation())));
 		sentences.forEach(diary::addSentence);
 		try {
 			diaryRepository.saveAndFlush(diary);
 			CorrectionRequest correctionRequest = CorrectionRequest.open(diary);
-			if (diary.isPublic()) {
-				aiCorrectionSettingService.findEnabledWaitingDuration(userId)
-						.ifPresent(waiting -> correctionRequest.scheduleAi(diary.getCreatedAt().plus(waiting)));
+			Duration aiWaiting = findAiWaitingDuration(userId, diary);
+			if (aiWaiting != null) {
+				correctionRequest.scheduleAi(diary.getCreatedAt().plus(aiWaiting));
 			}
 			correctionRequestRepository.saveAndFlush(correctionRequest);
 		} catch (DataIntegrityViolationException exception) {
@@ -130,6 +138,7 @@ public class DiaryService {
 				diary.getContent(),
 				diary.getLanguage(),
 				diary.isPublic(),
+				List.copyOf(diary.groupIds()),
 				photos,
 				progressOf(diary.getId()),
 				correctionService.findAllCorrectionBadge(List.of(diary.getId())).get(diary.getId()),
@@ -146,18 +155,67 @@ public class DiaryService {
 	@Transactional
 	public DiaryFindResponse modifyDiaryAudience(Long userId, Long diaryId, DiaryAudienceModifyRequest request) {
 		Diary diary = findOwnedDiary(userId, diaryId);
-		if (diary.isPublic() != request.isPublic()) {
-			diary.changeAudience(request.isPublic());
-			diaryRepository.flush();
-			correctionService.handleAudienceChange(diaryId,
-					aiCorrectionSettingService.findEnabledWaitingDuration(userId).orElse(null));
-			if (diary.isPrivate()) {
-				aiCorrectionService.registerPrivateAiCorrection(userId, diaryId);
-			} else {
-				eventPublisher.publishEvent(new DiaryPublishedEvent(diaryId));
-			}
+		List<Group> groups = groupService.findAllJoinedGroup(userId, request.groupIdsOrEmpty());
+		Set<Long> groupIds = groups.stream().map(Group::getId).collect(Collectors.toSet());
+		if (diary.isPublic() == request.isPublic() && diary.groupIds().equals(groupIds)) {
+			return findMyDiary(userId, diaryId);
+		}
+		boolean wasPrivate = diary.isPrivate();
+		diary.changeAudience(request.isPublic(), groups);
+		diaryRepository.flush();
+		correctionService.handleAudienceChange(diaryId, findAiWaitingDuration(userId, diary));
+		if (diary.isPrivate()) {
+			aiCorrectionService.registerPrivateAiCorrection(userId, diaryId);
+		} else if (wasPrivate) {
+			eventPublisher.publishEvent(new DiaryPublishedEvent(diaryId));
 		}
 		return findMyDiary(userId, diaryId);
+	}
+
+	/**
+	 * 멤버가 그룹을 나갔거나 내보내지면 그 사람이 이 그룹에 공개한 기록에서 그룹 공개를 뺀다(남은 범위가 없으면 나만 보기).
+	 * 그 사람이 맡고 있던 교정 중 더 볼 수 없게 된 것도 푼다. 남긴 댓글·좋아요는 그대로 둔다.
+	 */
+	@Transactional
+	public void handleGroupMemberLeft(Long groupId, Long userId) {
+		removeGroupFromDiaries(groupId, diaryRepository.findAllDiaryByGroupId(groupId, userId));
+		correctionService.removeAllInvisibleClaim(userId);
+	}
+
+	/**
+	 * 그룹이 삭제되면 이 그룹에 공개한 기록에서 그룹 공개를 빼고, 멤버들이 맡고 있던 교정 중 더 볼 수 없는 것을 푼다.
+	 */
+	@Transactional
+	public void handleGroupDeleted(Long groupId, List<Long> memberUserIds) {
+		removeGroupFromDiaries(groupId, diaryRepository.findAllDiaryByGroupId(groupId, null));
+		memberUserIds.forEach(correctionService::removeAllInvisibleClaim);
+	}
+
+	// 공개 범위가 줄어든 기록마다 교정 선점·AI 예약을 다시 맞춘다. 나만 보기가 돼도 하루 횟수를 쓰는 AI 교정은 하지 않는다.
+	private void removeGroupFromDiaries(Long groupId, List<Diary> diaries) {
+		diaries.forEach(diary -> diary.removeGroup(groupId));
+		diaryRepository.flush();
+		diaries.forEach(diary -> correctionService.handleAudienceChange(diary.getId(),
+				findAiWaitingDuration(diary.getUser().getId(), diary)));
+	}
+
+	/**
+	 * AI 교정 예약까지 기다리는 시간. 작성자의 AI 교정이 꺼져 있거나 나만 보기면 null이다.
+	 * 전체 공개면 내 기다리는 시간, 그룹에 공개했으면 그 그룹들의 기다리는 시간 중 가장 짧은 시간을 쓴다.
+	 */
+	private Duration findAiWaitingDuration(Long userId, Diary diary) {
+		if (diary.isPrivate()) {
+			return null;
+		}
+		Optional<Duration> mine = aiCorrectionSettingService.findEnabledWaitingDuration(userId);
+		if (mine.isEmpty()) {
+			return null;
+		}
+		return Stream.concat(
+						diary.isPublic() ? Stream.of(mine.get()) : Stream.empty(),
+						diary.getDiaryGroups().stream().map(diaryGroup -> diaryGroup.getGroup().getAiWaitingTime().getDuration()))
+				.min(Comparator.naturalOrder())
+				.orElse(null);
 	}
 
 	@Transactional
@@ -189,7 +247,7 @@ public class DiaryService {
 						diary.getId(),
 						diary.getDiaryDate(),
 						diary.getTitle(),
-						diary.isPublic(),
+						diary.isPrivate(),
 						urls.get(firstPhotoPaths.get(diary.getId())),
 						requests.containsKey(diary.getId())
 								? requests.get(diary.getId()).progressAt(now)

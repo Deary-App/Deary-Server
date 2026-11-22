@@ -1,5 +1,6 @@
 package com.deary.server.domain.ai.entity;
 
+import com.deary.server.domain.group.entity.Group;
 import com.deary.server.domain.user.entity.User;
 import com.deary.server.global.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
@@ -18,7 +19,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * AI 교정 결과에 보일 AI 프로필. 지금은 사용자 소유만 있고, 그룹 AI는 그룹 기능에서 추가한다.
+ * AI 교정 결과에 보일 AI 프로필. 사용자 AI(나에게만 보임)와 그룹 AI(멤버 모두에게 보임)가 있다.
  */
 @Getter
 @Entity
@@ -46,16 +47,28 @@ public class AiProfile extends BaseTimeEntity {
 	@Column(name = "custom_tone", length = 50)
 	private String customTone;
 
-	@OneToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "user_id", nullable = false, unique = true)
+	// 사용자 AI면 사용자, 그룹 AI면 그룹. 둘 중 하나만 있다.
+	@OneToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "user_id", unique = true)
 	private User user;
 
-	private AiProfile(User user) {
+	@OneToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "group_id", unique = true)
+	private Group group;
+
+	private AiProfile(User user, Group group) {
 		this.user = user;
+		this.group = group;
 	}
 
 	public static AiProfile create(User user, AiProfileInfo info) {
-		AiProfile profile = new AiProfile(user);
+		AiProfile profile = new AiProfile(user, null);
+		profile.modify(info);
+		return profile;
+	}
+
+	public static AiProfile createForGroup(Group group, AiProfileInfo info) {
+		AiProfile profile = new AiProfile(null, group);
 		profile.modify(info);
 		return profile;
 	}
