@@ -184,7 +184,7 @@ public class GroupService {
 	public GroupAiProfileFindResponse modifyGroupAiProfile(Long userId, Long groupId, GroupAiProfileModifyRequest request) {
 		GroupMember owner = findOwnerMembership(userId, groupId);
 		Group group = owner.getGroup();
-		AiProfileInfo info = aiProfileService.modifyGroupAiProfile(userId, group, request.name(), request.imagePath(),
+		AiProfileInfo info = aiProfileService.modifyGroupAiProfile(group, request.name(), request.imagePath(),
 				request.tone(), request.customTone());
 		group.changeAiWaitingTime(request.waitingTime());
 		eventPublisher.publishEvent(new GroupProfileChangedEvent(groupId));
@@ -342,6 +342,14 @@ public class GroupService {
 		return groupMemberRepository.findGroupMemberByGroupIdAndUserId(groupId, userId)
 				.filter(member -> !member.getGroup().isDeleted())
 				.orElseThrow(() -> new CustomException(GroupErrorCode.GROUP_NOT_FOUND));
+	}
+
+	/**
+	 * 그룹장인지 확인한다. 그룹 AI 사진 업로드처럼 다른 도메인에서 그룹장만 할 수 있는 일을 할 때 쓴다.
+	 */
+	@Transactional(readOnly = true)
+	public void validateOwner(Long userId, Long groupId) {
+		findOwnerMembership(userId, groupId);
 	}
 
 	private GroupMember findOwnerMembership(Long userId, Long groupId) {
