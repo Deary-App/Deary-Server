@@ -134,7 +134,8 @@ public class PublicDiaryService {
 	}
 
 	private boolean isVisibleCorrection(Long userId, PublicCorrectionResponse correction) {
-		return !blockService.isBlockedBetween(userId, correction.corrector().userId())
+		Long correctorId = correction.corrector().userId();
+		return (correctorId == null || !blockService.isBlockedBetween(userId, correctorId))
 				&& !reportService.hasReported(userId, ReportTargetType.CORRECTION, correction.correctionId());
 	}
 

@@ -22,7 +22,8 @@ public class HomeService {
 				profile.getNickname(),
 				profileService.profileImageUrl(profile),
 				correctionService.hasUnreadCorrection(userId),
-				correctionService.hasUnreadCorrectionReaction(userId)
+				correctionService.hasUnreadCorrectionReaction(userId),
+				correctionService.findAiFailureNotNotifiedDiaryId(userId)
 		);
 	}
 
