@@ -172,8 +172,7 @@ public class AiCorrectionService {
 				&& answer.correctedContent() != null && !answer.correctedContent().isBlank()
 				&& !answer.correctedContent().strip().equals(sentence.content().strip());
 		return new AiCorrectionDraft.Item(sentence.id(), changed,
-				changed ? answer.correctedContent() : null,
-				changed ? answer.reason() : null);
+				changed ? answer.correctedContent() : null);
 	}
 
 }
