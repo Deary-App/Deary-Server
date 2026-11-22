@@ -23,6 +23,7 @@ import com.deary.server.domain.diary.repository.DiaryPhotoRepository;
 import com.deary.server.domain.diary.repository.DiaryRepository;
 import com.deary.server.domain.group.entity.Group;
 import com.deary.server.domain.group.service.GroupService;
+import com.deary.server.domain.like.service.DiaryLikeService;
 import com.deary.server.domain.profile.entity.Profile;
 import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.upload.service.StoragePathPolicy;
@@ -64,6 +65,7 @@ public class DiaryService {
 	private final AiCorrectionSettingService aiCorrectionSettingService;
 	private final AiCorrectionService aiCorrectionService;
 	private final GroupService groupService;
+	private final DiaryLikeService diaryLikeService;
 	private final CorrectionService correctionService;
 	private final UserService userService;
 	private final ProfileService profileService;
@@ -143,7 +145,8 @@ public class DiaryService {
 				progressOf(diary.getId()),
 				correctionService.findAllCorrectionBadge(List.of(diary.getId())).get(diary.getId()),
 				correctionRequest.map(CorrectionRequest::isAiFailed).orElse(false),
-				correctionRequest.map(request -> request.isAiCorrectingAt(now)).orElse(false)
+				correctionRequest.map(request -> request.isAiCorrectingAt(now)).orElse(false),
+				diaryLikeService.findDiaryLikeSummary(userId, diary.getId()).likeCount()
 		);
 	}
 

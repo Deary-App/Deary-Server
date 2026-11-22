@@ -3,6 +3,7 @@ package com.deary.server.domain.diary.dto.response;
 import com.deary.server.domain.correction.dto.response.PublicCorrectionResponse;
 import com.deary.server.domain.correction.entity.CorrectionProgress;
 import com.deary.server.domain.profile.entity.Language;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -18,6 +19,10 @@ public record PublicDiaryFindResponse(
 		boolean mine,
 		boolean correctable,
 		boolean correctedByMe,
-		PublicCorrectionResponse correction
+		PublicCorrectionResponse correction,
+		@Schema(description = "좋아요 수(차단한 사람 것도 포함)")
+		long likeCount,
+		@Schema(description = "내가 좋아요를 눌렀는지")
+		boolean likedByMe
 ) {
 }
