@@ -5,18 +5,22 @@ import com.deary.server.domain.ai.client.AiCorrectionException;
 import com.deary.server.domain.ai.client.AiCorrectionInput;
 import com.deary.server.domain.ai.client.AiCorrectionProperties;
 import com.deary.server.domain.ai.client.AiCorrectionResult;
+import com.deary.server.domain.ai.dto.response.AiCorrectionQuotaFindResponse;
 import com.deary.server.domain.ai.entity.AiProfileInfo;
+import com.deary.server.domain.ai.exception.AiErrorCode;
 import com.deary.server.domain.correction.service.AiCorrectionDraft;
 import com.deary.server.domain.correction.service.AiCorrectionTarget;
 import com.deary.server.domain.correction.service.CorrectionService;
 import com.deary.server.domain.profile.entity.Profile;
 import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.push.service.PushTokenService;
+import com.deary.server.global.exception.CustomException;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,38 +42,67 @@ public class AiCorrectionService {
 	private final ProfileService profileService;
 	private final PushTokenService pushTokenService;
 
+	private static final ZoneId SERVICE_ZONE = ZoneId.of("Asia/Seoul");
+
+	/**
+	 * AI에게 바로 받기. 하루 횟수 안에서 AI가 바로 맡고, 커밋된 뒤 따로 교정한다(correctRequested).
+	 */
+	public void requestAiCorrection(Long userId, Long diaryId) {
+		if (!aiCorrectionClient.configured()) {
+			throw new CustomException(AiErrorCode.AI_CORRECTION_UNAVAILABLE);
+		}
+		correctionService.handleAiCorrectionRequest(userId, diaryId, properties.dailyLimit(), todayStart(),
+				properties.processingTimeout());
+	}
+
+	public AiCorrectionQuotaFindResponse findTodayQuota(Long userId) {
+		return new AiCorrectionQuotaFindResponse(
+				correctionService.countTodayAiCorrection(userId, todayStart()) >= properties.dailyLimit());
+	}
+
+	/**
+	 * 이미 AI가 맡아 둔 요청을 교정한다. 서버가 그사이 멈추면 맡은 시간이 지난 뒤 스케줄러가 다시 처리한다.
+	 */
+	public void correctRequested(Long requestId) {
+		correctionService.findAiClaimedTarget(requestId).ifPresent(this::correct);
+	}
+
 	public void correctAllDue() {
 		if (!aiCorrectionClient.configured()) {
 			return;
 		}
 		correctionService.findAllAiDueRequestId(Instant.now(), properties.batchSize())
-				.forEach(this::correct);
+				.forEach(this::startAndCorrect);
 	}
 
-	private void correct(Long requestId) {
-		Optional<AiCorrectionTarget> target;
+	private void startAndCorrect(Long requestId) {
 		try {
-			target = correctionService.startAiCorrection(requestId, Instant.now(), properties.processingTimeout());
+			correctionService.startAiCorrection(requestId, Instant.now(), properties.processingTimeout())
+					.ifPresent(this::correct);
 		} catch (ObjectOptimisticLockingFailureException exception) {
 			// 같은 순간 다른 사람(또는 다른 서버)이 먼저 맡았다.
-			return;
 		}
-		if (target.isEmpty()) {
-			return;
-		}
-		Long authorId = target.get().authorId();
+	}
+
+	private void correct(AiCorrectionTarget target) {
+		Long requestId = target.requestId();
+		Long authorId = target.authorId();
 		try {
 			AiProfileInfo aiProfile = aiProfileService.findAiProfileInfo(authorId);
-			AiCorrectionResult result = aiCorrectionClient.correct(toInput(target.get(), aiProfile));
-			boolean saved = correctionService.completeAiCorrection(requestId, toDraft(target.get(), result), aiProfile.name());
+			AiCorrectionResult result = aiCorrectionClient.correct(toInput(target, aiProfile));
+			boolean saved = correctionService.completeAiCorrection(requestId, toDraft(target, result), aiProfile.name());
 			log.info("AI 교정 {} requestId={} diaryId={}", saved ? "완료" : "버림(이미 교정됨)", requestId,
-					target.get().diaryId());
+					target.diaryId());
 		} catch (RuntimeException exception) {
-			log.warn("AI 교정 실패 requestId={} diaryId={} error={} message={}", requestId, target.get().diaryId(),
+			log.warn("AI 교정 실패 requestId={} diaryId={} error={} message={}", requestId, target.diaryId(),
 					exception.getClass().getSimpleName(),
 					exception instanceof AiCorrectionException ? exception.getMessage() : "-");
 			fail(requestId, authorId);
 		}
+	}
+
+	private Instant todayStart() {
+		return LocalDate.now(SERVICE_ZONE).atStartOfDay(SERVICE_ZONE).toInstant();
 	}
 
 	private void fail(Long requestId, Long authorId) {

@@ -17,6 +17,8 @@ public record DiaryFindResponse(
 		CorrectionProgress correctionProgress,
 		CorrectionBadge correctionBadge,
 		@Schema(description = "AI 교정이 실패해 사람 교정을 기다리는 중인지. true면 실패 안내와 다시 받기 버튼을 보여 준다")
-		boolean aiCorrectionFailed
+		boolean aiCorrectionFailed,
+		@Schema(description = "AI가 지금 교정하고 있는지. true면 \"AI가 교정하고 있어요\"를 보여 준다")
+		boolean aiCorrecting
 ) {
 }

@@ -40,6 +40,17 @@ public interface CorrectionRequestRepository extends JpaRepository<CorrectionReq
 			""")
 	List<CorrectionRequest> findAllAiScheduledRequestByUserId(@Param("userId") Long userId);
 
+	/**
+	 * 오늘 하루 횟수에 센 AI 교정 수. 실패한 요청과, AI가 아니라 사람이 먼저 교정한 요청은 세지 않는다.
+	 */
+	@Query("""
+			select count(r) from CorrectionRequest r
+			where r.diary.user.id = :userId and r.aiRequestedAt >= :since and r.aiFailedAt is null
+			and (r.status <> com.deary.server.domain.correction.entity.CorrectionRequestStatus.COMPLETED
+				or exists (select c.id from Correction c where c.request = r and c.ai = true))
+			""")
+	long countAiRequestedSince(@Param("userId") Long userId, @Param("since") Instant since);
+
 	@Query("""
 			select r.diary.id from CorrectionRequest r
 			where r.diary.user.id = :userId and r.aiFailedAt is not null and r.aiFailureNotifiedAt is null

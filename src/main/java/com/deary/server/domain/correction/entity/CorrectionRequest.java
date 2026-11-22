@@ -54,6 +54,9 @@ public class CorrectionRequest extends BaseTimeEntity {
 	@Column(name = "ai_failure_notified_at")
 	private Instant aiFailureNotifiedAt;
 
+	@Column(name = "ai_requested_at")
+	private Instant aiRequestedAt;
+
 	@Version
 	@Column(name = "version", nullable = false)
 	private Long version;
@@ -110,6 +113,22 @@ public class CorrectionRequest extends BaseTimeEntity {
 		this.claimedBy = null;
 		this.claimExpiresAt = expiresAt;
 		this.aiAttemptCount++;
+	}
+
+	/**
+	 * 하루 횟수에 세는 AI 교정을 지금 요청한다(AI에게 바로 받기 등). 전에 실패했어도 처음부터 다시 시도한다.
+	 */
+	public void requestAiNow(Instant now, Instant expiresAt) {
+		this.aiRequestedAt = now;
+		this.aiDueAt = now;
+		this.aiFailedAt = null;
+		this.aiFailureNotifiedAt = null;
+		this.aiAttemptCount = 0;
+		claimForAi(expiresAt);
+	}
+
+	public boolean isAiCorrectingAt(Instant now) {
+		return isClaimedByAi() && isClaimActiveAt(now);
 	}
 
 	public boolean isClaimedByAi() {
