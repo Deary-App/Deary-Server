@@ -84,6 +84,8 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/admin/**").permitAll()
 						.requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS).permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/v1/terms", "/api/v1/terms/*").permitAll()
+						// 초대 링크: iOS 앱 연결 파일과 브라우저용 초대 안내 페이지
+						.requestMatchers(HttpMethod.GET, "/.well-known/apple-app-site-association", "/g/*").permitAll()
 						.anyRequest().authenticated())
 				.build();
 	}

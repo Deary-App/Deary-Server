@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="apple-itunes-app" content="app-id=__APP_STORE_ID__">
+<title>Deary</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  /* 클라 theme(src/theme/index.ts)과 친구 초대 화면 값을 따른다. */
+  :root { --paper: #FAF9F5; --dot: #D1CFC7; --ink: #2C2C2C; --muted: #767676; --faint: #ABABAB; --mint: #75D9EB; --mint-fill: #CAF1F7; --white: #FFFFFF; }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px;
+    background-color: var(--paper); background-image: radial-gradient(var(--dot) 1.3px, transparent 1.6px); background-size: 27px 27px; background-position: 7px 7px;
+    color: var(--ink); font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Hiragino Sans", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { width: 100%; max-width: 313px; text-align: center; }
+  .logo { width: 72px; height: auto; margin-bottom: 20px; }
+  h1 { font-size: 22px; line-height: 31px; font-weight: 600; margin: 0 0 4px; }
+  .sub { font-size: 13px; line-height: 19px; color: var(--muted); margin: 0; }
+  .copy-hint { font-size: 11px; line-height: 15px; color: var(--faint); margin: 16px 0 6px; }
+  .code { min-height: 64px; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--mint); border-radius: 24px; background: var(--white);
+    font-size: 28px; font-weight: 600; letter-spacing: 6px; padding-left: 6px; user-select: all; -webkit-user-select: all; }
+  .buttons { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
+  .button { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 26px; border: 1.6px solid var(--mint);
+    font-size: 16px; line-height: 22px; font-weight: 600; color: var(--ink); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  .button:active { opacity: .62; }
+  .primary { background: var(--mint-fill); }
+  .quiet { background: var(--white); }
+  .hint { font-size: 13px; line-height: 19px; color: var(--muted); margin: 24px 0 0; word-break: keep-all; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body data-code="__INVITE_CODE__" data-scheme="__APP_SCHEME__" data-store="__APP_STORE_URL__">
+<main>
+  <img class="logo" alt="Deary" src="data:image/png;base64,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">
+  <section id="valid">
+    <h1 data-text="title"></h1>
+    <p class="sub" data-text="desc"></p>
+    <p class="copy-hint" data-text="copy"></p>
+    <div class="code" id="code"></div>
+    <div class="buttons">
+      <a class="button primary" id="open" data-text="open"></a>
+      <a class="button quiet" id="store" data-text="store"></a>
+    </div>
+    <p class="hint" data-text="hint"></p>
+  </section>
+  <section id="invalid" hidden>
+    <h1 data-text="invalidTitle"></h1>
+    <p class="sub" data-text="invalid"></p>
+    <div class="buttons">
+      <a class="button quiet" id="store-only" data-text="store"></a>
+    </div>
+  </section>
+</main>
+<script>
+  (function () {
+    var texts = {
+      ko: { title: '친구 초대', desc: '친구가 Deary 그룹에 초대했어요', copy: '코드를 꾹 누르면 복사할 수 있어요', open: '앱에서 열기', store: 'App Store에서 받기',
+        hint: '앱을 설치한 뒤 이 링크를 다시 누르거나, Deary 홈 > 사진 위 그룹 아이콘 > 그룹 코드 입력하기에 코드를 넣어 주세요',
+        invalidTitle: '링크를 열 수 없어요', invalid: '초대 링크를 다시 확인해 주세요' },
+      ja: { title: '友達を招待', desc: '友達が Deary のグループに招待しました', copy: 'コードを長押しするとコピーできます', open: 'アプリで開く', store: 'App Store で入手',
+        hint: 'アプリをインストールしてからこのリンクをもう一度タップするか、Deary ホーム > 写真の上のグループアイコン > グループコード入力 にコードを入れてください',
+        invalidTitle: 'リンクを開けません', invalid: '招待リンクをもう一度確認してください' },
+      en: { title: 'Invite friends', desc: 'A friend invited you to a Deary group', copy: 'Press and hold the code to copy it', open: 'Open in app', store: 'Get it on the App Store',
+        hint: 'After installing the app, tap this link again, or enter the code in Deary Home > group icon above the photo > Enter group code',
+        invalidTitle: 'Can\'t open this link', invalid: 'Please check the invite link again' }
+    };
+    var language = (navigator.language || 'ko').slice(0, 2);
+    var t = texts[language] || texts.en;
+    document.documentElement.lang = texts[language] ? language : 'en';
+    document.querySelectorAll('[data-text]').forEach(function (element) { element.textContent = t[element.dataset.text]; });
+
+    var body = document.body;
+    var code = body.dataset.code;
+    document.getElementById('store').href = body.dataset.store;
+    document.getElementById('store-only').href = body.dataset.store;
+    if (!code) {
+      document.getElementById('valid').hidden = true;
+      document.getElementById('invalid').hidden = false;
+      return;
+    }
+    document.getElementById('code').textContent = code;
+    // 카카오톡 같은 앱 안 브라우저는 유니버설 링크로 앱을 열지 않으므로 앱 스킴으로도 열 수 있게 한다.
+    document.getElementById('open').href = body.dataset.scheme + '://g/' + code;
+  })();
+</script>
+</body>
+</html>
