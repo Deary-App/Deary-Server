@@ -14,7 +14,8 @@
 
 - 만든 사람이 그룹장이다. 그룹장: 이름 바꾸기, 그룹 코드 다시 만들기, 멤버 내보내기, 그룹 삭제. 멤버: 친구 초대(그룹 코드 공유), 그룹 나가기. 그룹장은 나갈 수 없고 그룹을 삭제한다.
 - 그룹은 사람당 10개(`group.max-groups-per-user`), 그룹당 30명(`group.max-members-per-group`, 그룹장 포함)이다. 사람당 수는 사용자 행을, 그룹 인원은 그룹 행을 `PESSIMISTIC_WRITE`로 잠그고 세서 동시에 들어와도 넘지 않는다.
-- 그룹 코드: 그룹당 하나, 그룹을 만들 때 생긴다. 만료·사용 횟수는 없고, 그룹장이 다시 만들면 이전 코드는 바로 무효다. 8자리 대문자·숫자에서 헷갈리는 0·O·1·I·L을 뺀 31자로 `SecureRandom`이 만든다. 초대 링크는 `group.invite-url-base`(기본 `https://deary.app/g/`) + 코드다. 대소문자는 구분하지 않는다.
+- 그룹 코드: 그룹당 하나, 그룹을 만들 때 생긴다. 만료·사용 횟수는 없고, 그룹장이 다시 만들면 이전 코드는 바로 무효다. 8자리 대문자·숫자에서 헷갈리는 0·O·1·I·L을 뺀 31자로 `SecureRandom`이 만든다. 초대 링크는 `group.invite-url-base`(기본 `https://deary-server.onpod.ai/g/`) + 코드다. 대소문자는 구분하지 않는다.
+- 초대 링크 열기: 서버가 iOS 앱 연결 파일(`GET /.well-known/apple-app-site-association`, `/g/*`를 `group.ios-app-id` 앱에 연결)과 초대 안내 페이지(`GET /g/{code}`)를 인증 없이 내려준다(`GroupInviteLinkController`, Swagger 제외). 앱이 있으면 iOS가 링크를 앱으로 열고, 브라우저에서 열리면 안내 페이지가 코드와 "앱에서 열기"(`{group.app-scheme}://g/{code}`, 카카오톡 같은 앱 안 브라우저용)·App Store 버튼을 보여 준다. 페이지는 그룹을 조회하지 않고 형식(`[A-Z0-9]{4,16}`)만 확인한다. 클라 `app.json`의 Team ID·번들 ID·스킴이나 App Store 앱 ID가 바뀌면 `group.ios-app-id`·`app-scheme`·`app-store-id`도 함께 바꾼다.
 - 들어가기는 미리보기(`GET /group-invites/{code}`) → 들어가기(`POST /group-invites/{code}/join`)다. 둘 다 같은 조건을 확인한다: 없는 코드·삭제된 그룹(`GROUP_INVITE_NOT_FOUND`), 내보내진 사람(`GROUP_BANNED`), 이미 멤버(`GROUP_ALREADY_MEMBER`), 인원 초과(`GROUP_FULL`), 내 그룹 10개(`GROUP_LIMIT_EXCEEDED`). 앱이 없거나 가입 전이면 앱이 코드를 들고 있다가 가입 뒤 호출한다.
 - 틀린 그룹 코드는 사람마다 10분에 10번까지 넣을 수 있고, 넘으면 `GROUP_TOO_MANY_INVITE_ATTEMPTS`(429)다. 서버 메모리에서 세므로 서버마다 따로 세고 재시작하면 초기화된다.
 - 멤버가 아닌 사람에게는 그룹이 없는 것과 같이(`GROUP_NOT_FOUND`) 응답한다.
