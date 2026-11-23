@@ -4,6 +4,7 @@ import com.deary.server.domain.group.dto.response.AppLinkFindResponse;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
@@ -37,7 +38,7 @@ public class GroupInviteLinkService {
 	 * 형식이 맞지 않는 코드는 넣지 않고, 페이지가 "링크를 다시 확인해 주세요"를 보여 준다.
 	 */
 	public String findInvitePage(String inviteCode) {
-		String code = inviteCode == null ? "" : inviteCode.strip().toUpperCase();
+		String code = inviteCode == null ? "" : inviteCode.strip().toUpperCase(Locale.ROOT);
 		String safeCode = INVITE_CODE.matcher(code).matches() ? code : "";
 		return invitePageTemplate
 				.replace("__INVITE_CODE__", safeCode)
