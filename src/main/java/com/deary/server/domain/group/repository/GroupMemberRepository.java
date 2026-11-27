@@ -19,6 +19,9 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
 	@Query("select m.group.id from GroupMember m where m.user.id = :userId")
 	List<Long> findAllGroupIdByUserId(@Param("userId") Long userId);
 
+	@Query("select m.user.id from GroupMember m where m.group.id = :groupId and m.group.deletedAt is null")
+	List<Long> findAllUserIdByGroupId(@Param("groupId") Long groupId);
+
 	/**
 	 * 들어온 순서(오래된 멤버 먼저).
 	 */
