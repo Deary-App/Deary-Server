@@ -171,7 +171,7 @@ public class AdminPushService {
 		return body + switch (language) {
 			case KO -> "\n수신 거부: 설정 > 약관 및 동의 관리";
 			case JA -> "\n配信停止: 設定 > 規約と同意の管理";
-			case EN -> "\nOpt out: Settings > Terms & consents";
+			case EN -> "\nOpt out: Settings > Terms and consent";
 		};
 	}
 
