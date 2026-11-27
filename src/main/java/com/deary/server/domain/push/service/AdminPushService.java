@@ -1,16 +1,11 @@
 package com.deary.server.domain.push.service;
 
 import com.deary.server.domain.group.service.GroupService;
-import com.deary.server.domain.profile.entity.Profile;
-import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.push.client.ExpoPushClient;
-import com.deary.server.domain.push.dto.request.AdminPushExclusionSaveRequest;
 import com.deary.server.domain.push.dto.request.AdminPushSaveRequest;
-import com.deary.server.domain.push.dto.response.AdminPushExclusionFindAllResponse;
 import com.deary.server.domain.push.dto.response.AdminPushFindAllResponse;
 import com.deary.server.domain.push.dto.response.AdminPushFindResponse;
 import com.deary.server.domain.push.dto.response.AdminPushPreviewFindResponse;
-import com.deary.server.domain.push.entity.AdminPushExclusion;
 import com.deary.server.domain.push.entity.AdminPushNotification;
 import com.deary.server.domain.push.entity.AdminPushTargetType;
 import com.deary.server.domain.push.entity.PushLanguage;
@@ -22,7 +17,6 @@ import com.deary.server.domain.push.repository.AdminPushNotificationRepository;
 import com.deary.server.domain.push.repository.PushTokenRepository;
 import com.deary.server.domain.terms.entity.TermsType;
 import com.deary.server.domain.terms.service.TermsService;
-import com.deary.server.domain.user.service.UserService;
 import com.deary.server.global.exception.CommonErrorCode;
 import com.deary.server.global.exception.CustomException;
 import java.time.Instant;
@@ -43,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 운영자가 직접 보내는 푸시. 받을 사람·언어별 문구·광고 여부·링크를 발송마다 정하고, 발송 한 건마다 기록을 남긴다.
- * 정지된 사용자와 제외 목록의 사용자는 항상 빼고, 광고성 알림은 광고성 정보 알림(ADVERTISING)에 동의한 사람에게만
+ * 정지된 사용자와 제외 목록(admin_push_exclusions, SQL로만 관리)의 사용자는 항상 빼고, 광고성 알림은 광고성 정보 알림(ADVERTISING)에 동의한 사람에게만
  * 한국 시간 8시~21시에만 보낸다. 실제 전송은 커밋된 뒤 {@link AdminPushNotificationListener}가 한다.
  */
 @Service
@@ -61,8 +55,6 @@ public class AdminPushService {
 	private final ExpoPushClient expoPushClient;
 	private final TermsService termsService;
 	private final GroupService groupService;
-	private final UserService userService;
-	private final ProfileService profileService;
 	private final ApplicationEventPublisher eventPublisher;
 
 	/**
@@ -173,48 +165,6 @@ public class AdminPushService {
 			case JA -> "\n配信停止: 設定 > 規約と同意の管理";
 			case EN -> "\nOpt out: Settings > Terms and consent";
 		};
-	}
-
-	@Transactional(readOnly = true)
-	public AdminPushExclusionFindAllResponse findAllAdminPushExclusion() {
-		List<AdminPushExclusion> exclusions = adminPushExclusionRepository.findAllAdminPushExclusion();
-		Map<Long, Profile> profiles = profileService.findAllProfileById(exclusions.stream()
-				.map(exclusion -> exclusion.getUser().getId())
-				.toList());
-		return new AdminPushExclusionFindAllResponse(exclusions.stream()
-				.map(exclusion -> {
-					Long userId = exclusion.getUser().getId();
-					Profile profile = profiles.get(userId);
-					return new AdminPushExclusionFindAllResponse.Exclusion(userId,
-							profile == null ? null : profile.getNickname(), exclusion.getMemo(), exclusion.getCreatedAt());
-				})
-				.toList());
-	}
-
-	/**
-	 * 제외 목록에 넣는다. 이미 있으면 메모만 바꾼다.
-	 */
-	@Transactional
-	public void registerAdminPushExclusion(Long userId, AdminPushExclusionSaveRequest request) {
-		String memo = request.memo() == null || request.memo().isBlank() ? null : request.memo().strip();
-		AdminPushExclusion existing = adminPushExclusionRepository.findAdminPushExclusionByUserId(userId).orElse(null);
-		if (existing != null) {
-			existing.updateMemo(memo);
-			return;
-		}
-		try {
-			adminPushExclusionRepository.saveAndFlush(AdminPushExclusion.create(userService.findUser(userId), memo));
-		} catch (DataIntegrityViolationException exception) {
-			throw new CustomException(CommonErrorCode.CONFLICT);
-		}
-	}
-
-	/**
-	 * 제외 목록에서 뺀다. 목록에 없어도 성공으로 본다.
-	 */
-	@Transactional
-	public void removeAdminPushExclusion(Long userId) {
-		adminPushExclusionRepository.deleteAdminPushExclusionByUserId(userId);
 	}
 
 	/**

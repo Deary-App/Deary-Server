@@ -17,6 +17,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 운영자 푸시를 보내지 않을 사용자. 대상 조건과 관계없이 모든 운영자 푸시에서 빠진다. 서비스 알림에는 영향이 없다.
+ * 웹·API로는 보거나 바꿀 수 없고, Supabase SQL 편집기에서만 관리한다.
  */
 @Getter
 @Entity
@@ -35,16 +36,5 @@ public class AdminPushExclusion extends BaseTimeEntity {
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "user_id", nullable = false, unique = true)
 	private User user;
-
-	public static AdminPushExclusion create(User user, String memo) {
-		AdminPushExclusion exclusion = new AdminPushExclusion();
-		exclusion.user = user;
-		exclusion.memo = memo;
-		return exclusion;
-	}
-
-	public void updateMemo(String memo) {
-		this.memo = memo;
-	}
 
 }

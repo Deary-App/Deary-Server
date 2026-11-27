@@ -14,7 +14,7 @@
   - 받을 사람(`targetType`): `ALL`(토큰이 있는 모두), `USERS`(`userIds`, 1000명까지), `GROUP`(`groupId`의 멤버, 삭제된 그룹이면 없음)
   - 언어별 문구(`messages`): ko·ja·en 중 쓴 언어의 기기에만 보낸다. 다른 언어로 대신 보내지 않는다.
   - 광고 여부(`advertising`), 눌렀을 때 열 링크(`link`, `https://` 또는 `deary…://`. 비우면 앱만 연다)
-- 대상 조건과 관계없이 정지된 사용자(`users.suspended_at`)와 제외 목록(`admin_push_exclusions`)의 사용자는 빠진다. 제외 목록은 `/api/v1/admin/push-exclusions`로 관리하며 서비스 알림에는 영향이 없다.
+- 대상 조건과 관계없이 정지된 사용자(`users.suspended_at`)와 제외 목록(`admin_push_exclusions`)의 사용자는 빠진다. 제외 목록은 누가 제외됐는지 드러나지 않도록 웹·API를 두지 않고 Supabase SQL 편집기에서 `admin_push_exclusions`에 직접 넣고 지운다(`user_id` unique). 서비스 알림에는 영향이 없다.
 - `POST /push-notifications/preview`로 받을 사람·기기 수와 실제로 보낼 문구를 먼저 확인한다. 저장하거나 보내지 않는다.
 - `POST /push-notifications`는 `admin_push_notifications`에 한 행(`SENDING`)을 남기고 바로 응답한 뒤, 커밋 뒤 `AdminPushNotificationListener`가 Expo에 100건씩 나눠 보낸다. 한 묶음이 실패해도 나머지는 보내고, 끝나면 받을 사람·기기·접수·만료·실패 수와 함께 `SENT`로, 예상하지 못한 오류면 `FAILED`로 바꾼다. 대상은 보내는 시점에 다시 계산한다.
 - 운영자 화면은 작성할 때마다 `requestKey`(UUID)를 만들고, 같은 키로 다시 보내면 새로 보내지 않고 처음 기록을 돌려준다(unique 제약).
