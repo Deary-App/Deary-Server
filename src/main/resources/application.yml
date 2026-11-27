@@ -85,8 +85,13 @@ ai:
     retry-delay: ${AI_CORRECTION_RETRY_DELAY:1m}
     processing-timeout: ${AI_CORRECTION_PROCESSING_TIMEOUT:3m}
     batch-size: ${AI_CORRECTION_BATCH_SIZE:10}
-    # 사람마다 하루에 받을 수 있는 AI 교정 수(나만 보기 자동 교정 + AI에게 바로 받기). 실패는 세지 않는다
+    # 사람마다 하루에 받을 수 있는 AI 교정 수(나만 보기 자동 교정 + AI에게 바로 받기 + 예약 교정)
+    # 다시 시도까지 한 번으로 세고, 실패해도 센다. 공급자가 한 번도 응답하지 않은 API 오류만 세지 않는다
     daily-limit: ${AI_CORRECTION_DAILY_LIMIT:3}
+    # 서비스 전체에서 하루에 공급자를 부르는 최대 횟수. 넘으면 그날은 AI 교정을 하지 않는다
+    service-daily-call-limit: ${AI_CORRECTION_SERVICE_DAILY_CALL_LIMIT:1000}
+    # AI 교정 한 번의 최대 출력 토큰
+    max-output-tokens: ${AI_CORRECTION_MAX_OUTPUT_TOKENS:4000}
 
 group:
   # 초대 링크 앞부분. 그룹 코드를 붙여 공유 링크를 만든다

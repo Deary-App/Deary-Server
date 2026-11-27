@@ -16,8 +16,6 @@ import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.push.service.PushTokenService;
 import com.deary.server.global.exception.CustomException;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,8 +39,7 @@ public class AiCorrectionService {
 	private final AiProfileService aiProfileService;
 	private final ProfileService profileService;
 	private final PushTokenService pushTokenService;
-
-	private static final ZoneId SERVICE_ZONE = ZoneId.of("Asia/Seoul");
+	private final AiCorrectionUsageService aiCorrectionUsageService;
 
 	/**
 	 * AI에게 바로 받기. 하루 횟수 안에서 AI가 바로 맡고, 커밋된 뒤 따로 교정한다(correctRequested).
@@ -51,8 +48,7 @@ public class AiCorrectionService {
 		if (!aiCorrectionClient.configured()) {
 			throw new CustomException(AiErrorCode.AI_CORRECTION_UNAVAILABLE);
 		}
-		correctionService.handleAiCorrectionRequest(userId, diaryId, properties.dailyLimit(), todayStart(),
-				properties.processingTimeout());
+		correctionService.handleAiCorrectionRequest(userId, diaryId, properties.processingTimeout());
 	}
 
 	/**
@@ -63,13 +59,11 @@ public class AiCorrectionService {
 		if (!aiCorrectionClient.configured()) {
 			return false;
 		}
-		return correctionService.registerPrivateAiCorrection(userId, diaryId, properties.dailyLimit(), todayStart(),
-				properties.processingTimeout());
+		return correctionService.registerPrivateAiCorrection(userId, diaryId, properties.processingTimeout());
 	}
 
 	public AiCorrectionQuotaFindResponse findTodayQuota(Long userId) {
-		return new AiCorrectionQuotaFindResponse(
-				correctionService.countTodayAiCorrection(userId, todayStart()) >= properties.dailyLimit());
+		return new AiCorrectionQuotaFindResponse(aiCorrectionUsageService.isDailyLimitReached(userId));
 	}
 
 	/**
@@ -104,7 +98,7 @@ public class AiCorrectionService {
 			AiProfileInfo aiProfile = target.groupId() != null
 					? aiProfileService.findGroupAiProfileInfo(target.groupId())
 					: aiProfileService.findAiProfileInfo(authorId);
-			AiCorrectionResult result = aiCorrectionClient.correct(toInput(target, aiProfile));
+			AiCorrectionResult result = call(requestId, toInput(target, aiProfile));
 			boolean saved = correctionService.completeAiCorrection(requestId, toDraft(target, result), aiProfile,
 					target.groupId());
 			log.info("AI 교정 {} requestId={} diaryId={}", saved ? "완료" : "버림(이미 교정됨)", requestId,
@@ -117,8 +111,21 @@ public class AiCorrectionService {
 		}
 	}
 
-	private Instant todayStart() {
-		return LocalDate.now(SERVICE_ZONE).atStartOfDay(SERVICE_ZONE).toInstant();
+	/**
+	 * 공급자가 응답을 돌려줬으면(응답을 쓸 수 없어도) 호출 수에 센다. 연결·HTTP 오류는 세지 않는다.
+	 */
+	private AiCorrectionResult call(Long requestId, AiCorrectionInput input) {
+		AiCorrectionResult result;
+		try {
+			result = aiCorrectionClient.correct(input);
+		} catch (AiCorrectionException exception) {
+			if (exception.isResponseReceived()) {
+				aiCorrectionUsageService.modifyAiCorrectionCallCount(requestId);
+			}
+			throw exception;
+		}
+		aiCorrectionUsageService.modifyAiCorrectionCallCount(requestId);
+		return result;
 	}
 
 	private void fail(Long requestId, Long authorId) {
