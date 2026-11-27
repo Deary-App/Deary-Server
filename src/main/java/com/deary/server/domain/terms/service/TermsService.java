@@ -99,6 +99,14 @@ public class TermsService {
 	}
 
 	/**
+	 * 해당 종류의 현재 약관에 최신 동의가 '동의'인 사용자 ID. 광고성 푸시처럼 동의한 사람에게만 보낼 때 쓴다.
+	 */
+	@Transactional(readOnly = true)
+	public Set<Long> findAllAgreedUserId(TermsType type) {
+		return new HashSet<>(userConsentRepository.findAllAgreedUserIdByTermsId(findCurrentTerms(type).getId()));
+	}
+
+	/**
 	 * 해당 종류의 현재 약관에 대한 동의·철회를 이력으로 한 줄 저장한다. 필수 약관은 철회할 수 없다.
 	 */
 	@Transactional
