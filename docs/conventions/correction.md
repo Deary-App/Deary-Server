@@ -39,7 +39,11 @@
 - 내 AI 프로필(`PUT /users/me/ai-profile`)은 다른 사람에게도 보이므로 저장한 뒤 그룹 AI처럼 이름·직접 입력 말투·사진을 자동 검수하고, 걸리면 숨기지 않고 신고함 대기(`PENDING`, `targetType = AI_PROFILE`, `targetId` = 사용자 ID)에 올린다. 사용자가 직접 신고하는 대상은 아니다. 운영자가 숨김 처리하면 AI 프로필을 기본값(Deary, 기본 사진, 기본 말투)으로 되돌리고, 과거 AI 교정에서도 그 이름(같은 사용자의 AI 교정 중 `ai_name`이 같은 것)을 Deary로 바꾸고 그 사진의 `ai_image_path`를 비운다(그룹 AI 숨김은 같은 그룹의 AI 교정 기준). 되돌리기(REOPEN)로 복구되지 않는다.
 - AI 사진을 바꿔도 이전 사진 파일은 과거 AI 교정이 쓰므로 Storage에서 지우지 않고, 회원 탈퇴 때 프로필 폴더와 함께 지운다. 홈의 새 교정 표시에 AI 교정도 포함한다.
 - AI에게 바로 받기(`POST /diaries/{diaryId}/ai-correction`): 내 기록이고 교정 전이며 누구도 교정 중이 아니면, AI가 바로 맡고(`ai_requested_at`) 커밋 뒤 따로 교정한다. AI 교정 설정이 꺼져 있어도 받을 수 있다. 서버가 그사이 멈추면 맡은 시간이 지난 뒤 스케줄러가 다시 처리한다.
-- 하루 횟수(`AI_CORRECTION_DAILY_LIMIT`, 기본 3번)는 나만 보기 자동 교정과 AI에게 바로 받기를 합친 수다. 한국 시간 자정부터 오늘 요청했고 실패하지 않은(AI가 교정했거나 아직 진행 중인) 요청을 센다. 사람이 먼저 교정한 요청과 실패한 요청은 세지 않는다. 동시에 요청해도 넘지 않도록 사용자 행을 잠그고 센다. 넘으면 `CORRECTION_AI_DAILY_LIMIT_EXCEEDED`(400)이고, 남은 횟수는 보여 주지 않고 다 썼는지만(`GET /users/me/ai-correction-quota`) 알려 준다. 전체 공개 기록의 예약 AI 교정은 세지 않는다.
+- 하루 횟수(`AI_CORRECTION_DAILY_LIMIT`, 기본 3번)는 나만 보기 자동 교정, AI에게 바로 받기, 예약 AI 교정을 합친 작성자 기준 수다. AI 교정을 시작할 때 `ai_correction_usages`에 한 행을 남기고, 한국 시간 그날 시작한 행을 센다. 기록을 지워도 행은 남는다(교정 요청에 FK를 두지 않음).
+  - 실패 후 다시 시도(`AI_CORRECTION_MAX_ATTEMPTS`)까지 한 번으로 센다. 실패해도 세고, 공급자가 한 번도 응답하지 않고 끝난 AI 교정(연결·HTTP 오류)만 뺀다(`call_count = 0`이고 `ended_at` 있음). 실패한 기록을 바로 받기로 다시 요청하면 새로 센다.
+  - 동시에 요청해도 넘지 않도록 사용자 행을 잠그고 센다. 바로 받기가 넘으면 `CORRECTION_AI_DAILY_LIMIT_EXCEEDED`(400), 나만 보기 자동 교정은 교정 없이 저장하고, 예약 AI 교정은 다음 날 0시(한국 시간)로 미룬다. 남은 횟수는 보여 주지 않고 다 썼는지만(`GET /users/me/ai-correction-quota`) 알려 준다.
+- 서비스 전체 하루 호출 수(`AI_CORRECTION_SERVICE_DAILY_CALL_LIMIT`, 기본 1000번)는 공급자가 응답한 호출(`call_count` 합)로 센다. 넘으면 그날은 AI 교정을 시작하지 않는다: 바로 받기는 `CORRECTION_AI_SERVICE_DAILY_LIMIT_EXCEEDED`(503), 나만 보기 자동 교정은 교정 없이 저장, 예약 AI 교정과 다시 시도는 다음 날 0시로 미룬다.
+- AI 교정 한 번의 최대 출력 토큰은 `AI_CORRECTION_MAX_OUTPUT_TOKENS`(기본 4000)이고 세 공급자 모두에 보낸다.
 - "교정이 아직 없어요" 알림(`AI_NUDGE`, `AiNudgeScheduler` 10분마다): AI 교정이 꺼져 있고 푸시 토큰이 하나라도 있는 사람의 기록이 하루 동안 교정을 못 받으면 보낸다. 사람당 한 번(`ai_correction_settings.nudge_sent_at`)이고, 하루 전~이틀 전에 쓴 기록만 봐서 오래전 기록으로 뒤늦게 보내지 않는다. 알림 data는 `type=AI_NUDGE`, `diaryId`. 앱은 [이번만]이면 AI에게 바로 받기를, [계속 받기]면 AI 교정을 켜고 그 기록의 AI에게 바로 받기를 함께 호출한다.
 
 ## 공개 범위

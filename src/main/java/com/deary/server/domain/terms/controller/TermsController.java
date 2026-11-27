@@ -32,7 +32,7 @@ public class TermsController {
 
 	private final TermsService termsService;
 
-	@Operation(summary = "현재 약관 목록", description = "종류별 최신 버전 약관의 제목·버전·필수 여부를 조회한다. 순서는 서비스 이용약관 → 개인정보 → 만 14세 → [선택] AI 교정 받기(AI_CORRECTION) → [선택] 앱 이용 기록(MARKETING)이다.")
+	@Operation(summary = "현재 약관 목록", description = "종류별 최신 버전 약관의 제목·버전·필수 여부를 조회한다. 순서는 서비스 이용약관 → 개인정보 → 만 14세 → [선택] AI 교정 받기(AI_CORRECTION) → [선택] 앱 이용 기록(MARKETING) → [선택] 광고성 정보 알림(ADVERTISING)이다.")
 	@SecurityRequirements
 	@ApiResponse(responseCode = "200", description = "조회 성공")
 	@GetMapping("/terms")
