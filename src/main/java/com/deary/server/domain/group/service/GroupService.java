@@ -100,6 +100,14 @@ public class GroupService {
 	}
 
 	/**
+	 * 삭제되지 않은 그룹의 멤버 사용자 ID. 운영자 푸시의 대상으로 쓴다. 없는 그룹이거나 삭제된 그룹이면 비어 있다.
+	 */
+	@Transactional(readOnly = true)
+	public List<Long> findAllGroupMemberUserId(Long groupId) {
+		return groupMemberRepository.findAllUserIdByGroupId(groupId);
+	}
+
+	/**
 	 * 기록을 공개할 그룹. 모두 내가 멤버인 그룹이어야 하고, 아니면 GROUP_NOT_FOUND다.
 	 */
 	@Transactional(readOnly = true)
