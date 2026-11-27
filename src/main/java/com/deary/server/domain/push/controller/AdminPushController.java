@@ -1,8 +1,6 @@
 package com.deary.server.domain.push.controller;
 
-import com.deary.server.domain.push.dto.request.AdminPushExclusionSaveRequest;
 import com.deary.server.domain.push.dto.request.AdminPushSaveRequest;
-import com.deary.server.domain.push.dto.response.AdminPushExclusionFindAllResponse;
 import com.deary.server.domain.push.dto.response.AdminPushFindAllResponse;
 import com.deary.server.domain.push.dto.response.AdminPushFindResponse;
 import com.deary.server.domain.push.dto.response.AdminPushPreviewFindResponse;
@@ -16,16 +14,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Admin Push", description = "운영자 푸시 직접 발송과 제외 목록. 앱 토큰 대신 X-Admin-Key 헤더로 인증한다")
+@Tag(name = "Admin Push", description = "운영자 푸시 직접 발송. 앱 토큰 대신 X-Admin-Key 헤더로 인증한다")
 @RestController
 @RequestMapping("/api/v1/admin")
 @RequiredArgsConstructor
@@ -71,38 +66,6 @@ public class AdminPushController {
 	@GetMapping("/push-notifications")
 	public BaseResponse<AdminPushFindAllResponse> readAllAdminPush() {
 		return BaseResponse.ok("운영자 푸시 발송 기록 조회에 성공했습니다.", adminPushService.findAllAdminPush());
-	}
-
-	@Operation(summary = "운영자 푸시 제외 목록", description = "운영자 푸시를 보내지 않을 사용자. 서비스 알림(교정 도착·댓글 등)에는 영향이 없다.")
-	@ApiResponse(responseCode = "200", description = "조회 성공")
-	@GetMapping("/push-exclusions")
-	public BaseResponse<AdminPushExclusionFindAllResponse> readAllAdminPushExclusion() {
-		return BaseResponse.ok("운영자 푸시 제외 목록 조회에 성공했습니다.", adminPushService.findAllAdminPushExclusion());
-	}
-
-	@Operation(summary = "운영자 푸시 제외 추가", description = "사용자를 제외 목록에 넣는다. 이미 있으면 메모만 바꾼다.")
-	@ApiResponse(responseCode = "200", description = "추가 성공")
-	@ApiResponse(responseCode = "400", description = "입력 오류 (COMMON_INVALID_INPUT)",
-			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
-	@ApiResponse(responseCode = "404", description = "없는 사용자 (USER_NOT_FOUND)",
-			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
-	@ApiResponse(responseCode = "409", description = "같은 요청이 동시에 처리됨 (COMMON_CONFLICT)",
-			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
-	@PutMapping("/push-exclusions/{userId}")
-	public BaseResponse<Void> updateAdminPushExclusion(
-			@PathVariable Long userId,
-			@Valid @RequestBody AdminPushExclusionSaveRequest request
-	) {
-		adminPushService.registerAdminPushExclusion(userId, request);
-		return BaseResponse.ok("운영자 푸시 제외 목록에 추가했습니다.");
-	}
-
-	@Operation(summary = "운영자 푸시 제외 해제", description = "제외 목록에서 뺀다. 목록에 없어도 성공으로 응답한다.")
-	@ApiResponse(responseCode = "200", description = "해제 성공")
-	@DeleteMapping("/push-exclusions/{userId}")
-	public BaseResponse<Void> deleteAdminPushExclusion(@PathVariable Long userId) {
-		adminPushService.removeAdminPushExclusion(userId);
-		return BaseResponse.ok("운영자 푸시 제외 목록에서 뺐습니다.");
 	}
 
 }
