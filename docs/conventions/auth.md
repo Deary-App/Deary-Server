@@ -68,7 +68,7 @@ App Store 가이드라인 5.1.1(v)에 따라 탈퇴할 때 Sign in with Apple �
 ## 운영자 API와 정지
 
 - `/api/v1/admin/**`는 별도 `SecurityFilterChain`에서 앱 JWT 대신 `X-Admin-Key` 헤더로 인증한다. 값은 환경변수 `ADMIN_API_KEY`와 상수 시간 비교하고, 키가 비어 있으면 모든 요청을 401로 거절한다. 키는 코드·로그·문서에 남기지 않는다.
-- 운영자 페이지 `/admin/index.html`은 정적 파일이라 인증 없이 열리지만, 데이터는 모두 운영자 API로만 받는다. 키는 운영자 브라우저의 localStorage에만 저장한다.
+- 운영자 페이지 `/admin/index.html`(신고함, `#/push` 푸시 보내기·제외 목록)은 정적 파일이라 인증 없이 열리지만, 데이터는 모두 운영자 API로만 받는다. 키는 운영자 브라우저의 localStorage에만 저장한다.
 - 운영자가 정지한 사용자(`users.suspended_at`)의 인증 요청은 `SuspendedUserFilter`가 403 `USER_SUSPENDED`로 거절한다. 로그인·재발급 같은 공개 경로는 막지 않는다.
 
 ## 공개 경로
