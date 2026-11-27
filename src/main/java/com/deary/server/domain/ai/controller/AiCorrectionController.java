@@ -26,7 +26,7 @@ public class AiCorrectionController {
 
 	private final AiCorrectionService aiCorrectionService;
 
-	@Operation(summary = "AI에게 바로 받기", description = "내 기록을 기다리지 않고 AI에게 교정받는다. AI 교정 설정이 꺼져 있어도 받을 수 있다(이번만). 요청하면 AI가 바로 맡아 기록 상세의 aiCorrecting이 true가 되고, 끝나면 교정 도착 알림이 온다. 실패하면 AI 교정 실패 알림·팝업으로 알리고, 실패는 하루 횟수에 세지 않는다. 하루 횟수는 나만 보기 자동 교정과 합쳐 3번이다.")
+	@Operation(summary = "AI에게 바로 받기", description = "내 기록을 기다리지 않고 AI에게 교정받는다. AI 교정 설정이 꺼져 있어도 받을 수 있다(이번만). 요청하면 AI가 바로 맡아 기록 상세의 aiCorrecting이 true가 되고, 끝나면 교정 도착 알림이 온다. 실패하면 AI 교정 실패 알림·팝업으로 알린다. 하루 횟수는 나만 보기 자동 교정·예약 AI 교정과 합쳐 3번이고, 실패해도 센다(AI 서비스 오류로 실패한 것만 세지 않는다).")
 	@ApiResponse(responseCode = "200", description = "요청 성공")
 	@ApiResponse(responseCode = "400", description = "오늘 횟수를 다 씀 (CORRECTION_AI_DAILY_LIMIT_EXCEEDED)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
@@ -34,7 +34,7 @@ public class AiCorrectionController {
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
 	@ApiResponse(responseCode = "409", description = "이미 교정이 끝남 (CORRECTION_ALREADY_COMPLETED), 사람이나 AI가 교정 중 (CORRECTION_ALREADY_CLAIMED)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
-	@ApiResponse(responseCode = "503", description = "AI 교정 설정이 없음 (AI_CORRECTION_UNAVAILABLE)",
+	@ApiResponse(responseCode = "503", description = "AI 교정 설정이 없음 (AI_CORRECTION_UNAVAILABLE), 오늘 서비스 전체 AI 교정 한도를 다 씀 (CORRECTION_AI_SERVICE_DAILY_LIMIT_EXCEEDED)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
 	@PostMapping("/diaries/{diaryId}/ai-correction")
 	public BaseResponse<Void> createAiCorrection(
