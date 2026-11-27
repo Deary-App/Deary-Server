@@ -291,9 +291,7 @@ section h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0
   function pushHeader(title) {
     return el('header', {},
       el('button', { class: 'ghost', onclick: () => { location.hash = ''; } }, '← 신고함'),
-      el('h1', {}, title),
-      el('button', { class: 'ghost', onclick: () => { location.hash = location.hash === '#/push' ? '#/push/exclusions' : '#/push'; } },
-        location.hash === '#/push' ? '제외 목록' : '푸시 작성'));
+      el('h1', {}, title));
   }
 
   function field(label, control) {
@@ -440,58 +438,9 @@ section h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0
     loadHistory();
   }
 
-  async function renderExclusions() {
-    const userId = el('input', { type: 'number', min: '1', placeholder: '사용자 ID' });
-    const memo = el('input', { placeholder: '메모 (선택)', maxlength: '200' });
-    const errorBox = el('p', { class: 'error' });
-    const list = el('div', {}, el('p', { class: 'empty' }, '불러오는 중…'));
-
-    async function load() {
-      try {
-        const data = await request('/push-exclusions');
-        if (!data.exclusions.length) {
-          list.replaceChildren(el('p', { class: 'empty' }, '제외한 사용자가 없어요.'));
-          return;
-        }
-        list.replaceChildren(...data.exclusions.map(item => el('div', { class: 'row' },
-          el('div', { class: 'main' },
-            el('div', { class: 'title' }, (item.nickname || '(프로필 없음)') + ' #' + item.userId),
-            el('div', { class: 'sub' }, (item.memo ? item.memo + ' · ' : '') + formatTime(item.createdAt))),
-          el('button', { onclick: async () => {
-            if (!confirm('#' + item.userId + ' 사용자를 제외 목록에서 뺄까요?')) return;
-            try { await request('/push-exclusions/' + item.userId, { method: 'DELETE' }); load(); }
-            catch (error) { if (error.message !== 'unauthorized') errorBox.textContent = error.message; }
-          } }, '빼기'))));
-      } catch (error) {
-        if (error.message !== 'unauthorized') list.replaceChildren(el('p', { class: 'error' }, error.message));
-      }
-    }
-
-    const form = el('form', { onsubmit: async event => {
-      event.preventDefault();
-      errorBox.textContent = '';
-      if (!userId.value) { userId.focus(); return; }
-      try {
-        await request('/push-exclusions/' + Number(userId.value), { method: 'PUT', body: JSON.stringify({ memo: memo.value.trim() || null }) });
-        userId.value = memo.value = '';
-        load();
-      } catch (error) {
-        if (error.message !== 'unauthorized') errorBox.textContent = error.message;
-      }
-    } },
-      el('div', { class: 'card' },
-        el('p', { class: 'sub' }, '여기 있는 사용자는 모든 운영자 푸시에서 빠져요. 교정 도착·댓글 같은 서비스 알림은 그대로 받아요.'),
-        field('사용자 ID', userId), field('메모', memo), errorBox,
-        el('div', { class: 'actions' }, el('button', { class: 'primary wide', type: 'submit' }, '제외 목록에 추가'))));
-
-    app.replaceChildren(pushHeader('푸시 제외 목록'), form, list);
-    load();
-  }
-
   function route() {
     if (!memoryKey) { renderLogin(); return; }
     if (location.hash === '#/push') { renderPush(); return; }
-    if (location.hash === '#/push/exclusions') { renderExclusions(); return; }
     const match = location.hash.match(/^#\/reports\/(\d+)$/);
     if (match) renderDetail(match[1]);
     else renderList();
