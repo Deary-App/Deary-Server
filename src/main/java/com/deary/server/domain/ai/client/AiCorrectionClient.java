@@ -28,7 +28,6 @@ public class AiCorrectionClient {
 
 	private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
 	private static final Duration READ_TIMEOUT = Duration.ofSeconds(120);
-	private static final int MAX_OUTPUT_TOKENS = 16000;
 	private static final String ANTHROPIC_VERSION = "2026-10-21";
 	private static final String ANTHROPIC_FALLBACK_BETA = "server-side-fallback-2026-07-01";
 	// 서버 쪽 대체 모델(fallbacks)을 받는 모델. 다른 모델에 보내면 400이라 이 모델에만 붙인다.
@@ -54,7 +53,7 @@ public class AiCorrectionClient {
 
 	public AiCorrectionResult correct(AiCorrectionInput input) {
 		if (!configured()) {
-			throw new AiCorrectionException("AI 교정 설정이 없습니다.");
+			throw AiCorrectionException.beforeResponse("AI 교정 설정이 없습니다.", null);
 		}
 		String system = AiCorrectionPrompt.system(input);
 		String user = toJson(AiCorrectionPrompt.userContent(input));
@@ -66,7 +65,8 @@ public class AiCorrectionClient {
 			};
 			return parse(text);
 		} catch (RestClientException exception) {
-			throw new AiCorrectionException("AI 교정 요청 실패: " + exception.getClass().getSimpleName(), exception);
+			throw AiCorrectionException.beforeResponse("AI 교정 요청 실패: " + exception.getClass().getSimpleName(),
+					exception);
 		}
 	}
 
@@ -74,7 +74,7 @@ public class AiCorrectionClient {
 		String model = properties.resolvedModel();
 		Map<String, Object> body = new HashMap<>(Map.of(
 				"model", model,
-				"max_tokens", MAX_OUTPUT_TOKENS,
+				"max_tokens", properties.maxOutputTokens(),
 				"system", system,
 				"messages", List.of(Map.of("role", "user", "content", user)),
 				"output_config", Map.of("format", Map.of("type", "json_schema", "schema", AiCorrectionPrompt.OUTPUT_SCHEMA))
@@ -108,6 +108,7 @@ public class AiCorrectionClient {
 				"messages", List.of(
 						Map.of("role", "system", "content", system),
 						Map.of("role", "user", "content", user)),
+				"max_completion_tokens", properties.maxOutputTokens(),
 				"response_format", Map.of(
 						"type", "json_schema",
 						"json_schema", Map.of("name", "diary_correction", "strict", true,
@@ -132,7 +133,8 @@ public class AiCorrectionClient {
 		Map<String, Object> body = Map.of(
 				"systemInstruction", Map.of("parts", List.of(Map.of("text", system))),
 				"contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", user)))),
-				"generationConfig", Map.of("responseMimeType", "application/json")
+				"generationConfig", Map.of("responseMimeType", "application/json",
+						"maxOutputTokens", properties.maxOutputTokens())
 		);
 		JsonNode response = readTree(restClient.post()
 				.uri(properties.resolvedBaseUrl() + "/models/" + properties.resolvedModel() + ":generateContent")
@@ -181,7 +183,7 @@ public class AiCorrectionClient {
 		try {
 			return objectMapper.writeValueAsString(value);
 		} catch (JacksonException exception) {
-			throw new AiCorrectionException("AI 요청을 만들지 못했습니다.", exception);
+			throw AiCorrectionException.beforeResponse("AI 요청을 만들지 못했습니다.", exception);
 		}
 	}
 
