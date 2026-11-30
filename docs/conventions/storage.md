@@ -15,7 +15,7 @@
 | --- | --- | --- | --- |
 | 프로필 사진·내 AI 사진 | `SUPABASE_PROFILE_BUCKET` (기본 `avatars`, 공개 버킷) | `profiles/{userId}/{UUID}` | 공개 URL |
 | 그룹 AI 사진 | `SUPABASE_PROFILE_BUCKET` | `groups/{groupId}/{UUID}` | 공개 URL |
-| 일기 사진 | `SUPABASE_DIARY_BUCKET` (기본 `diary-images`, 비공개 버킷) | `diaries/{userId}/{UUID}` | 서명된 URL (`SUPABASE_DOWNLOAD_URL_EXPIRATION`, 기본 1시간). 여러 장은 한 번의 요청으로 서명한다 |
+| 일기 사진 | `SUPABASE_DIARY_BUCKET` (기본 `diary-images`, 비공개 버킷) | `diaries/{userId}/{UUID}` | 서명된 URL (`SUPABASE_DOWNLOAD_URL_EXPIRATION`, 기본 24시간). 여러 장은 한 번의 요청으로 서명한다. 같은 사진에는 `SUPABASE_DOWNLOAD_URL_REUSE`(기본 12시간) 동안 서버 메모리에 보관한 같은 URL을 돌려줘 앱 이미지 캐시와 CDN이 재사용하게 한다 |
 
 - 경로는 서버가 만들고, 클라이언트가 보낸 경로는 `StoragePathPolicy`로 소유자 폴더와 형식을 확인한다. 다른 사용자 폴더나 `..`가 들어간 경로는 거절한다.
 - 파일 크기·형식 제한은 Supabase 버킷 설정(허용 MIME, 최대 크기)으로 건다.
