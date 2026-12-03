@@ -1,5 +1,6 @@
 package com.deary.server.domain.diary.controller;
 
+import com.deary.server.domain.diary.dto.response.PublicDiaryFindAllByMonthResponse;
 import com.deary.server.domain.diary.dto.response.PublicDiaryFindAllResponse;
 import com.deary.server.domain.diary.dto.response.PublicDiaryFindResponse;
 import com.deary.server.domain.diary.service.PublicDiaryService;
@@ -71,6 +72,25 @@ public class PublicDiaryController {
 			@RequestParam(defaultValue = "20") @Min(value = 1, message = "size는 1 이상이어야 합니다.") @Max(value = 50, message = "size는 50 이하여야 합니다.") int size
 	) {
 		return BaseResponse.ok("공개 기록을 조회했습니다.", publicDiaryService.findAllPublicDiaryByUser(authUser.userId(), userId, cursor, size));
+	}
+
+	@Operation(summary = "사용자 공개 기록 월별 목록",
+			description = "프로필의 기록 모아 보기. 한 사용자의 그 달 전체 공개 일기를(그룹·나만 보기 기록은 빠짐) 날짜순으로 조회한다. "
+					+ "이전기록탭과 같은 배열에 쓰며, 카드 형식은 사용자 공개 기록 목록과 같다. 내가 신고한 일기는 빠진다.")
+	@ApiResponse(responseCode = "200", description = "조회 성공")
+	@ApiResponse(responseCode = "400", description = "잘못된 연도·월 (DIARY_INVALID_MONTH, COMMON_INVALID_INPUT)",
+			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+	@ApiResponse(responseCode = "404", description = "없거나 차단 관계인 사용자 (PROFILE_NOT_FOUND)",
+			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+	@GetMapping("/users/{userId}/public-diaries/monthly")
+	public BaseResponse<PublicDiaryFindAllByMonthResponse> readAllPublicDiaryByUserAndMonth(
+			@AuthenticationPrincipal AuthUser authUser,
+			@PathVariable Long userId,
+			@RequestParam int year,
+			@RequestParam int month
+	) {
+		return BaseResponse.ok("공개 기록을 조회했습니다.",
+				publicDiaryService.findAllPublicDiaryByUserAndMonth(authUser.userId(), userId, year, month));
 	}
 
 	@Operation(summary = "그룹 기록 목록", description = "탐색의 그룹 탭. 그 그룹에 공개한 기록을 최신순으로 조회한다(언어 필터 없음). 멤버만 볼 수 있고, 멤버는 언어와 상관없이 교정할 수 있다. 차단 관계인 사용자의 기록과 내가 신고한 기록은 빠진다.")
