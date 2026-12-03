@@ -50,11 +50,11 @@ public interface PushTokenRepository extends JpaRepository<PushToken, Long> {
 	// 같은 값으로 다시 등록해도 updatedAt을 지금으로 갱신해, 등록 전에 보낸 푸시의 전달 결과로 지워지지 않게 한다.
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("""
-			update PushToken p set p.user = :user, p.language = :language, p.updatedAt = :now
+			update PushToken p set p.user = :user, p.language = :language, p.appVersion = :appVersion, p.updatedAt = :now
 			where p.token = :token
 			""")
 	int updatePushTokenByToken(@Param("token") String token, @Param("user") User user,
-			@Param("language") PushLanguage language, @Param("now") Instant now);
+			@Param("language") PushLanguage language, @Param("appVersion") String appVersion, @Param("now") Instant now);
 
 	// 이 시각 이후에 다시 등록된 토큰은 남긴다.
 	@Modifying(flushAutomatically = true, clearAutomatically = true)

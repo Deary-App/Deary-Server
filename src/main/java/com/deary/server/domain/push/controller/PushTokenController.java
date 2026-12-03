@@ -30,9 +30,10 @@ public class PushTokenController {
 
 	@Operation(summary = "푸시 토큰 등록",
 			description = "이 기기의 Expo 푸시 토큰을 내 계정에 등록한다. 등록한 기기로 교정 도착·고마워요 알림을 보낸다. "
-					+ "같은 토큰을 다시 보내면 주인과 언어만 지금 값으로 바꾼다.")
+					+ "같은 토큰을 다시 보내면 주인·언어·앱 버전을 지금 값으로 바꾼다. 앱 버전은 선택이며, 답글·그룹 새 기록 같은 새 종류 알림은 "
+					+ "서버가 정한 버전 이상인 기기에만 보낸다.")
 	@ApiResponse(responseCode = "200", description = "등록 성공")
-	@ApiResponse(responseCode = "400", description = "토큰·언어 형식 오류 (COMMON_INVALID_INPUT)",
+	@ApiResponse(responseCode = "400", description = "토큰·언어·앱 버전 형식 오류 (COMMON_INVALID_INPUT)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
 	@ApiResponse(responseCode = "401", description = "인증 실패 (COMMON_UNAUTHORIZED)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
@@ -43,7 +44,7 @@ public class PushTokenController {
 			@AuthenticationPrincipal AuthUser authUser,
 			@Valid @RequestBody PushTokenSaveRequest request
 	) {
-		pushTokenService.registerPushToken(authUser.userId(), request.token(), request.language());
+		pushTokenService.registerPushToken(authUser.userId(), request.token(), request.language(), request.appVersion());
 		return BaseResponse.ok("푸시 토큰을 등록했습니다.");
 	}
 
