@@ -105,6 +105,13 @@ public class Notification extends BaseTimeEntity {
 		return new Notification(userId, NotificationType.COMMENT, actorId, diaryId, commentId, null, null);
 	}
 
+	/**
+	 * 내 댓글에 답글이 달림. commentId는 답글 ID다.
+	 */
+	public static Notification createCommentReply(Long userId, Long actorId, Long diaryId, Long commentId) {
+		return new Notification(userId, NotificationType.COMMENT_REPLY, actorId, diaryId, commentId, null, null);
+	}
+
 	public boolean isRead() {
 		return readAt != null;
 	}
