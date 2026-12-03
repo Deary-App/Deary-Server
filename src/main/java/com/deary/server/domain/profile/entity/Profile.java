@@ -59,6 +59,12 @@ public class Profile extends BaseTimeEntity {
 	@Column(name = "profile_image_hidden_at")
 	private Instant profileImageHiddenAt;
 
+	@Column(name = "bio", length = 50)
+	private String bio;
+
+	@Column(name = "bio_hidden_at")
+	private Instant bioHiddenAt;
+
 	@Version
 	@Column(name = "version", nullable = false)
 	private Long version;
@@ -93,6 +99,37 @@ public class Profile extends BaseTimeEntity {
 
 	public void unhideProfileImage() {
 		profileImageHiddenAt = null;
+	}
+
+	/**
+	 * 자기소개를 바꾼다. 바꾸면 이전 자기소개의 숨김은 풀리고 새 글을 다시 검수한다.
+	 */
+	public void modifyBio(String bio) {
+		if (!Objects.equals(this.bio, bio)) {
+			this.bioHiddenAt = null;
+		}
+		this.bio = bio;
+	}
+
+	public boolean isBioHidden() {
+		return bioHiddenAt != null;
+	}
+
+	public void hideBio(Instant now) {
+		if (bioHiddenAt == null) {
+			bioHiddenAt = now;
+		}
+	}
+
+	public void unhideBio() {
+		bioHiddenAt = null;
+	}
+
+	/**
+	 * 다른 사람에게 보여 줄 자기소개. 숨겨졌으면 없다.
+	 */
+	public String publicBio() {
+		return isBioHidden() ? null : bio;
 	}
 
 	private void apply(ProfileInfo info) {
