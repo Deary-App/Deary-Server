@@ -1,11 +1,11 @@
 package com.deary.server.domain.report.service;
 
 import com.deary.server.domain.report.client.ModerationProperties;
+import com.deary.server.domain.report.client.ModerationReviewClient;
 import com.deary.server.domain.report.client.OpenAiModerationClient;
 import com.deary.server.domain.report.entity.ReportReason;
 import com.deary.server.domain.report.entity.ReportTargetType;
 import com.deary.server.domain.report.service.ReportModerationService.AutoModerationTarget;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -32,6 +32,7 @@ public class AutoModerationService {
 	private final OpenAiModerationClient moderationClient;
 	private final ModerationProperties moderationProperties;
 	private final ReportModerationService reportModerationService;
+	private final ModerationReviewClient moderationReviewClient;
 
 	public void moderate(ReportTargetType targetType, Long targetId) {
 		if (!moderationClient.configured()) {
@@ -42,12 +43,13 @@ public class AutoModerationService {
 			if (target.isEmpty()) {
 				return;
 			}
-			Map<String, Double> hits = check(target.get());
-			if (hits.isEmpty()) {
+			CheckResult result = check(kindOf(targetType), target.get());
+			if (result.hits().isEmpty()) {
 				return;
 			}
-			reportModerationService.registerAutoReport(targetType, targetId, toReason(hits.keySet()), detail(hits));
-			log.info("자동 검수 숨김 targetType={} targetId={} categories={}", targetType, targetId, hits.keySet());
+			reportModerationService.registerAutoReport(targetType, targetId, toReason(result.hits().keySet()),
+					detail(result));
+			log.info("자동 검수 숨김 targetType={} targetId={} categories={}", targetType, targetId, result.hits().keySet());
 		} catch (RuntimeException exception) {
 			log.warn("자동 검수 실패 targetType={} targetId={} error={}", targetType, targetId,
 					exception.getClass().getSimpleName());
@@ -66,13 +68,13 @@ public class AutoModerationService {
 			if (nickname.isEmpty() || nickname.get().isBlank()) {
 				return;
 			}
-			Map<String, Double> hits = check(new AutoModerationTarget(nickname.get(), List.of()));
-			if (hits.isEmpty()) {
+			CheckResult result = check("nickname", new AutoModerationTarget(nickname.get(), List.of()));
+			if (result.hits().isEmpty()) {
 				return;
 			}
-			reportModerationService.registerAutoNicknameReport(userId, toReason(hits.keySet()),
-					cut("AI 자동 검수(닉네임 \"" + nickname.get() + "\"): " + scores(hits)));
-			log.info("자동 검수 닉네임 신고 userId={} categories={}", userId, hits.keySet());
+			reportModerationService.registerAutoNicknameReport(userId, toReason(result.hits().keySet()),
+					cut("AI 자동 검수(닉네임 \"" + nickname.get() + "\"): " + scores(result.hits()) + reviewNote(result)));
+			log.info("자동 검수 닉네임 신고 userId={} categories={}", userId, result.hits().keySet());
 		} catch (RuntimeException exception) {
 			log.warn("자동 검수 실패 targetType=NICKNAME userId={} error={}", userId,
 					exception.getClass().getSimpleName());
@@ -91,12 +93,12 @@ public class AutoModerationService {
 			if (target.isEmpty()) {
 				return;
 			}
-			Map<String, Double> hits = check(target.get());
-			if (hits.isEmpty()) {
+			CheckResult result = check(kindOf(ReportTargetType.GROUP), target.get());
+			if (result.hits().isEmpty()) {
 				return;
 			}
-			reportModerationService.registerAutoGroupReport(groupId, toReason(hits.keySet()), detail(hits));
-			log.info("자동 검수 그룹 신고 groupId={} categories={}", groupId, hits.keySet());
+			reportModerationService.registerAutoGroupReport(groupId, toReason(result.hits().keySet()), detail(result));
+			log.info("자동 검수 그룹 신고 groupId={} categories={}", groupId, result.hits().keySet());
 		} catch (RuntimeException exception) {
 			log.warn("자동 검수 실패 targetType=GROUP groupId={} error={}", groupId, exception.getClass().getSimpleName());
 		}
@@ -115,12 +117,13 @@ public class AutoModerationService {
 			if (target.isEmpty()) {
 				return;
 			}
-			Map<String, Double> hits = check(target.get());
-			if (hits.isEmpty()) {
+			CheckResult result = check(kindOf(ReportTargetType.AI_PROFILE), target.get());
+			if (result.hits().isEmpty()) {
 				return;
 			}
-			reportModerationService.registerAutoAiProfileReport(userId, toReason(hits.keySet()), detail(hits));
-			log.info("자동 검수 AI 프로필 신고 userId={} categories={}", userId, hits.keySet());
+			reportModerationService.registerAutoAiProfileReport(userId, toReason(result.hits().keySet()),
+					detail(result));
+			log.info("자동 검수 AI 프로필 신고 userId={} categories={}", userId, result.hits().keySet());
 		} catch (RuntimeException exception) {
 			log.warn("자동 검수 실패 targetType=AI_PROFILE userId={} error={}", userId,
 					exception.getClass().getSimpleName());
@@ -128,27 +131,59 @@ public class AutoModerationService {
 	}
 
 	// 숨김 분류에 걸린 분류와 가장 높은 점수. 글과 사진 중 하나라도 걸리면 숨긴다.
-	private Map<String, Double> check(AutoModerationTarget target) {
-		List<OpenAiModerationClient.Result> results = new ArrayList<>();
+	// 글이 걸리면 AI가 서비스 기준으로 한 번 더 판단해, 숨기지 않아도 된다고 하면 글에서 걸린 분류는 뺀다.
+	// 재판단이 꺼져 있거나 실패하면 걸린 대로 처리한다. 사진은 재판단하지 않는다.
+	private CheckResult check(String kind, AutoModerationTarget target) {
+		Map<String, Double> textHits = new LinkedHashMap<>();
 		if (target.text() != null && !target.text().isBlank()) {
-			results.add(moderationClient.checkText(target.text()));
+			collectHits(moderationClient.checkText(target.text()), textHits);
 		}
-		target.imageUrls().forEach(url -> results.add(moderationClient.checkImage(url)));
+		Map<String, Double> imageHits = new LinkedHashMap<>();
+		target.imageUrls().forEach(url -> collectHits(moderationClient.checkImage(url), imageHits));
+		String reviewNote = null;
+		if (!textHits.isEmpty() && moderationReviewClient.available()) {
+			try {
+				ModerationReviewClient.Verdict verdict = moderationReviewClient.review(kind, target.text(), textHits.keySet());
+				reviewNote = (verdict.hide() ? "AI 재판단: 숨김" : "AI 재판단: 통과")
+						+ (verdict.reason().isBlank() ? "" : " (" + verdict.reason() + ")");
+				if (!verdict.hide()) {
+					log.info("자동 검수 AI 재판단 통과 kind={} categories={}", kind, textHits.keySet());
+					textHits.clear();
+				}
+			} catch (RuntimeException exception) {
+				reviewNote = "AI 재판단 실패";
+				log.warn("자동 검수 AI 재판단 실패 kind={} error={}", kind, exception.getClass().getSimpleName());
+			}
+		}
+		Map<String, Double> hits = new LinkedHashMap<>(textHits);
+		imageHits.forEach((category, score) -> hits.merge(category, score, Math::max));
+		return new CheckResult(hits, reviewNote);
+	}
+
+	private void collectHits(OpenAiModerationClient.Result result, Map<String, Double> hits) {
 		List<String> hideCategories = moderationProperties.hideCategories() == null
 				? List.of() : moderationProperties.hideCategories();
-		Map<String, Double> hits = new LinkedHashMap<>();
-		for (OpenAiModerationClient.Result result : results) {
-			Set<String> categories = new LinkedHashSet<>(result.flaggedCategories());
-			result.scores().forEach((category, score) -> {
-				if (category.startsWith(SEXUAL) && score >= moderationProperties.sexualScoreThreshold()) {
-					categories.add(category);
-				}
-			});
-			categories.stream()
-					.filter(hideCategories::contains)
-					.forEach(category -> hits.merge(category, result.scores().getOrDefault(category, 0.0), Math::max));
-		}
-		return hits;
+		Set<String> categories = new LinkedHashSet<>(result.flaggedCategories());
+		result.scores().forEach((category, score) -> {
+			if (category.startsWith(SEXUAL) && score >= moderationProperties.sexualScoreThreshold()) {
+				categories.add(category);
+			}
+		});
+		categories.stream()
+				.filter(hideCategories::contains)
+				.forEach(category -> hits.merge(category, result.scores().getOrDefault(category, 0.0), Math::max));
+	}
+
+	// AI 재판단에 문맥으로 주는 글의 종류
+	private String kindOf(ReportTargetType targetType) {
+		return switch (targetType) {
+			case DIARY -> "diary";
+			case CORRECTION -> "correction of someone else's diary";
+			case COMMENT -> "comment on a diary";
+			case GROUP -> "group name and group AI profile";
+			case AI_PROFILE -> "user's AI profile name and tone";
+			default -> "user text";
+		};
 	}
 
 	private ReportReason toReason(Set<String> categories) {
@@ -161,8 +196,12 @@ public class AutoModerationService {
 		return ReportReason.OTHER;
 	}
 
-	private String detail(Map<String, Double> hits) {
-		return cut("AI 자동 검수: " + scores(hits));
+	private String detail(CheckResult result) {
+		return cut("AI 자동 검수: " + scores(result.hits()) + reviewNote(result));
+	}
+
+	private String reviewNote(CheckResult result) {
+		return result.reviewNote() == null ? "" : " · " + result.reviewNote();
 	}
 
 	private String scores(Map<String, Double> hits) {
@@ -173,6 +212,16 @@ public class AutoModerationService {
 
 	private String cut(String detail) {
 		return detail.length() > DETAIL_MAX_LENGTH ? detail.substring(0, DETAIL_MAX_LENGTH) : detail;
+	}
+
+	/**
+	 * @param hits 숨김 분류에 걸린 분류와 가장 높은 점수. 비어 있으면 숨기지 않는다
+	 * @param reviewNote 신고함 상세에 남길 AI 재판단 결과. 재판단하지 않았으면 null
+	 */
+	private record CheckResult(
+			Map<String, Double> hits,
+			String reviewNote
+	) {
 	}
 
 }
