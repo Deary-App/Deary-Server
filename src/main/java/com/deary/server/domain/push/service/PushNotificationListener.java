@@ -5,6 +5,9 @@ import com.deary.server.domain.comment.event.DiaryCommentCreatedEvent;
 import com.deary.server.domain.correction.event.AiCorrectionFailedEvent;
 import com.deary.server.domain.correction.event.CorrectionCompletedEvent;
 import com.deary.server.domain.correction.event.CorrectionReactionCreatedEvent;
+import com.deary.server.domain.notification.entity.Notification;
+import com.deary.server.domain.notification.service.NotificationService;
+import com.deary.server.domain.notification.service.NotificationSettingService;
 import com.deary.server.domain.profile.entity.Profile;
 import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.push.client.ExpoPushClient;
@@ -22,6 +25,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * 교정 도착·고마워요·댓글·AI 교정 실패·AI 교정 안내를 받는 사람의 기기로 푸시 알림을 보낸다. 커밋된 뒤 따로 보내서 실패해도 원래 요청에는 영향이 없다.
+ * 모든 알림을 먼저 알림함에 쌓고, 교정 도착·고마워요·댓글은 받는 사람이 그 종류의 푸시를 켜 둔 경우에만 보낸다.
  * data.type과 diaryId로 앱이 알림을 눌렀을 때 열 화면을 정한다.
  */
 @Slf4j
@@ -39,10 +43,16 @@ public class PushNotificationListener {
 	private final PushTicketService pushTicketService;
 	private final ProfileService profileService;
 	private final ExpoPushClient expoPushClient;
+	private final NotificationService notificationService;
+	private final NotificationSettingService notificationSettingService;
 
 	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void notifyCorrectionCompleted(CorrectionCompletedEvent event) {
+		if (!registerNotification(Notification.createCorrection(
+				event.authorId(), event.correctorId(), event.diaryId(), event.correctionId()))) {
+			return;
+		}
 		String name = event.isAi() ? event.aiName() : nickname(event.correctorId());
 		send(event.authorId(), name, PushMessage.CORRECTION_COMPLETED,
 				Map.of("type", TYPE_CORRECTION, "diaryId", event.diaryId()));
@@ -57,6 +67,10 @@ public class PushNotificationListener {
 		if (event.diaryAuthorId().equals(event.commenterId())) {
 			return;
 		}
+		if (!registerNotification(Notification.createComment(
+				event.diaryAuthorId(), event.commenterId(), event.diaryId(), event.commentId()))) {
+			return;
+		}
 		send(event.diaryAuthorId(), nickname(event.commenterId()), PushMessage.COMMENT_CREATED,
 				Map.of("type", TYPE_COMMENT, "diaryId", event.diaryId(), "commentId", event.commentId()));
 	}
@@ -64,6 +78,7 @@ public class PushNotificationListener {
 	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void notifyAiNudge(AiNudgeEvent event) {
+		registerNotification(Notification.createAiNudge(event.userId(), event.diaryId()));
 		send(event.userId(), null, PushMessage.AI_NUDGE,
 				Map.of("type", TYPE_AI_NUDGE, "diaryId", event.diaryId()));
 	}
@@ -71,6 +86,7 @@ public class PushNotificationListener {
 	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void notifyAiCorrectionFailed(AiCorrectionFailedEvent event) {
+		registerNotification(Notification.createAiCorrectionFailed(event.authorId(), event.diaryId()));
 		send(event.authorId(), null, PushMessage.AI_CORRECTION_FAILED,
 				Map.of("type", TYPE_AI_CORRECTION_FAILED, "diaryId", event.diaryId()));
 	}
@@ -78,8 +94,31 @@ public class PushNotificationListener {
 	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void notifyCorrectionReactionCreated(CorrectionReactionCreatedEvent event) {
+		if (!registerNotification(Notification.createCorrectionReaction(
+				event.correctorId(), event.senderId(), event.diaryId()))) {
+			return;
+		}
 		send(event.correctorId(), nickname(event.senderId()), PushMessage.CORRECTION_THANKED,
 				Map.of("type", TYPE_CORRECTION_REACTION, "diaryId", event.diaryId()));
+	}
+
+	/**
+	 * 알림함에 쌓고, 받는 사람이 이 종류의 푸시를 켜 두었는지 돌려준다. 알림함 저장이 실패해도 푸시는 보낸다.
+	 */
+	private boolean registerNotification(Notification notification) {
+		try {
+			notificationService.registerNotification(notification);
+		} catch (RuntimeException exception) {
+			log.warn("알림함 저장 실패 type={} recipientId={} error={}", notification.getType(), notification.getUserId(),
+					exception.getClass().getSimpleName());
+		}
+		try {
+			return notificationSettingService.allowsPush(notification.getUserId(), notification.getType());
+		} catch (RuntimeException exception) {
+			log.warn("알림 설정 조회 실패 type={} recipientId={} error={}", notification.getType(), notification.getUserId(),
+					exception.getClass().getSimpleName());
+			return true;
+		}
 	}
 
 	private void send(Long recipientId, String name, PushMessage message, Map<String, Object> data) {

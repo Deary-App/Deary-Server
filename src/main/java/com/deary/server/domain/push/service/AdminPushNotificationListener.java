@@ -1,9 +1,11 @@
 package com.deary.server.domain.push.service;
 
+import com.deary.server.domain.notification.service.NotificationService;
 import com.deary.server.domain.push.client.ExpoPushClient;
 import com.deary.server.domain.push.client.ExpoPushClient.ExpoPushMessage;
 import com.deary.server.domain.push.client.ExpoPushClient.SendResult;
 import com.deary.server.domain.push.entity.AdminPushNotification;
+import com.deary.server.domain.push.entity.PushLanguage;
 import com.deary.server.domain.push.entity.PushToken;
 import com.deary.server.domain.push.event.AdminPushRequestedEvent;
 import java.util.HashMap;
@@ -32,6 +34,7 @@ public class AdminPushNotificationListener {
 	private final PushTokenService pushTokenService;
 	private final PushTicketService pushTicketService;
 	private final ExpoPushClient expoPushClient;
+	private final NotificationService notificationService;
 
 	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -41,6 +44,7 @@ public class AdminPushNotificationListener {
 			AdminPushNotification notification = adminPushService.findAdminPushNotification(notificationId);
 			List<PushToken> tokens = adminPushService.findAllRecipientPushToken(notification);
 			Map<String, Object> data = data(notification);
+			registerAnnouncement(notificationId, tokens);
 			int accepted = 0;
 			int expired = 0;
 			int failed = 0;
@@ -80,6 +84,19 @@ public class AdminPushNotificationListener {
 			} catch (RuntimeException ignored) {
 				// 기록을 바꾸지 못해도 SENDING으로 남아 운영자가 확인할 수 있다.
 			}
+		}
+	}
+
+	/**
+	 * 받는 사람마다 알림함에 쌓는다. 기기가 여러 대면 가장 나중에 등록한 기기의 언어로 남긴다. 실패해도 푸시는 보낸다.
+	 */
+	private void registerAnnouncement(Long notificationId, List<PushToken> tokens) {
+		try {
+			Map<Long, PushLanguage> languagesByUserId = new HashMap<>();
+			tokens.forEach(token -> languagesByUserId.put(token.getUser().getId(), token.getLanguage()));
+			notificationService.registerAllAnnouncement(notificationId, languagesByUserId);
+		} catch (RuntimeException exception) {
+			log.warn("운영자 푸시 알림함 저장 실패 notificationId={} error={}", notificationId, exception.getClass().getSimpleName());
 		}
 	}
 
