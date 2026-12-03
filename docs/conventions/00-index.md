@@ -10,6 +10,7 @@
 | [auth.md](auth.md) | 로그인 흐름, JWT·리프레시 토큰, 인증 사용자 식별, 공개 경로 | 인증·보안 설정 변경 |
 | [correction.md](correction.md) | 교정 요청 상태, 선점·제출 규칙, 탈퇴 시 처리 | 교정 기능 변경 |
 | [group.md](group.md) | 그룹 구조, 그룹장·멤버 권한, 그룹 코드 입장, 그룹 공개·그룹 AI·그룹 신고, 탈퇴 시 그룹 정리 | 그룹 기능 변경 |
+| [moderation.md](moderation.md) | AI 자동 검수의 1차 검수 분류·점수, AI 재판단 기준·실패 처리 | 자동 검수 판단 방식 변경 |
 | [like-comment.md](like-comment.md) | 기록 좋아요·댓글 권한, 멱등 처리, 차단·알림 | 좋아요·댓글 변경 |
 | [push.md](push.md) | 서비스 알림 종류, 운영자 푸시 발송·제외 목록, 광고성 알림 동의·시간 | 푸시 알림·운영자 푸시 변경 |
 | [storage.md](storage.md) | 사진 업로드 URL, 경로 소유권, 버킷, 보기 URL | 사진 업로드·조회·삭제 |
