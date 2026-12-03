@@ -114,6 +114,10 @@ push:
     enabled: ${PUSH_ENABLED:true}
     access-token: ${EXPO_ACCESS_TOKEN:}
 
+notification:
+  # 알림함에 알림을 남겨 두는 날 수. 지나면 매일 새벽 4시(한국시간)에 지운다
+  retention-days: 90
+
 logging:
   pattern:
     level: "%5p [traceId=%X{traceId:-}]"

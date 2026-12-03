@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -137,6 +138,18 @@ public class AdminPushService {
 	@Transactional
 	public void modifyAdminPushFailed(Long notificationId) {
 		findAdminPushNotification(notificationId).fail(Instant.now());
+	}
+
+	/**
+	 * 알림함에 운영자 푸시 문구를 붙일 발송 기록(ID별).
+	 */
+	@Transactional(readOnly = true)
+	public Map<Long, AdminPushNotification> findAllAdminPushNotification(Collection<Long> notificationIds) {
+		if (notificationIds.isEmpty()) {
+			return Map.of();
+		}
+		return adminPushNotificationRepository.findAllById(notificationIds).stream()
+				.collect(Collectors.toMap(AdminPushNotification::getId, notification -> notification));
 	}
 
 	/**

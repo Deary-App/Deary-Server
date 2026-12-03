@@ -308,6 +308,19 @@ public class CorrectionService {
 		return correctionRepository.existsCorrectionByRequestDiaryIdAndCorrectorId(diaryId, userId);
 	}
 
+	/**
+	 * 알림함에 보여 줄 AI 교정의 지금 AI 이름(교정 ID별). 사람 교정이거나 지워진 교정은 빠진다.
+	 */
+	@Transactional(readOnly = true)
+	public Map<Long, String> findAllAiName(Collection<Long> correctionIds) {
+		if (correctionIds.isEmpty()) {
+			return Map.of();
+		}
+		return correctionRepository.findAllById(correctionIds).stream()
+				.filter(correction -> correction.getAiName() != null)
+				.collect(Collectors.toMap(Correction::getId, Correction::getAiName));
+	}
+
 	@Transactional(readOnly = true)
 	public List<Long> findAllAiDueRequestId(Instant now, int limit) {
 		return correctionRequestRepository.findAllAiDueRequestId(now, Limit.of(limit));
