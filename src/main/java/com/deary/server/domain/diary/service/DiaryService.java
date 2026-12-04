@@ -112,7 +112,7 @@ public class DiaryService {
 			// 나만 보기는 자동 검수를 하지 않고, AI가 바로 교정한다(하루 횟수 안에서).
 			aiCorrectionService.registerPrivateAiCorrection(userId, diary.getId());
 		} else {
-			eventPublisher.publishEvent(new DiaryCreatedEvent(diary.getId()));
+			eventPublisher.publishEvent(new DiaryCreatedEvent(diary.getId(), userId));
 		}
 		String firstPhotoPath = diary.getPhotos().getFirst().getStoragePath();
 		return new DiaryCreateResponse(diary.getId(), signedUrls(List.of(firstPhotoPath)).get(firstPhotoPath));
