@@ -243,14 +243,29 @@ public class PushNotificationListener {
 					})
 					.toList();
 			int expired = 0;
+			int failedBatches = 0;
+			// 한 묶음이 실패해도 나머지 묶음은 보낸다. 보낸 뒤 정리(만료 토큰 삭제·티켓 저장)가 실패해도 다시 보내지 않는다.
 			for (int from = 0; from < messages.size(); from += EXPO_BATCH_SIZE) {
-				SendResult result = expoPushClient.send(messages.subList(from, Math.min(from + EXPO_BATCH_SIZE, messages.size())));
-				pushTokenService.removeAllExpiredPushToken(result.expiredTokens());
-				pushTicketService.registerAllPushTicket(result.acceptedTickets());
+				SendResult result;
+				try {
+					result = expoPushClient.send(messages.subList(from, Math.min(from + EXPO_BATCH_SIZE, messages.size())));
+				} catch (RuntimeException exception) {
+					failedBatches++;
+					log.warn("푸시 알림 묶음 전송 실패 type={} diaryId={} from={} error={}", TYPE_GROUP_DIARY, event.diaryId(),
+							from, exception.getClass().getSimpleName());
+					continue;
+				}
 				expired += result.expiredTokens().size();
+				try {
+					pushTokenService.removeAllExpiredPushToken(result.expiredTokens());
+					pushTicketService.registerAllPushTicket(result.acceptedTickets());
+				} catch (RuntimeException exception) {
+					log.warn("푸시 알림 전송 뒤 정리 실패 type={} diaryId={} from={} error={}", TYPE_GROUP_DIARY,
+							event.diaryId(), from, exception.getClass().getSimpleName());
+				}
 			}
-			log.info("푸시 알림 전송 type={} diaryId={} recipients={} devices={} expired={}",
-					TYPE_GROUP_DIARY, event.diaryId(), pushTargets.size(), messages.size(), expired);
+			log.info("푸시 알림 전송 type={} diaryId={} recipients={} devices={} expired={} failedBatches={}",
+					TYPE_GROUP_DIARY, event.diaryId(), pushTargets.size(), messages.size(), expired, failedBatches);
 		} catch (RuntimeException exception) {
 			log.warn("푸시 알림 전송 실패 type={} diaryId={} error={}", TYPE_GROUP_DIARY, event.diaryId(),
 					exception.getClass().getSimpleName());
