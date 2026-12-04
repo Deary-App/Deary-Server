@@ -6,6 +6,7 @@ import com.deary.server.domain.correction.event.CorrectionCompletedEvent;
 import com.deary.server.domain.diary.event.DiaryCreatedEvent;
 import com.deary.server.domain.diary.event.DiaryPublishedEvent;
 import com.deary.server.domain.group.event.GroupProfileChangedEvent;
+import com.deary.server.domain.profile.event.ProfileBioChangedEvent;
 import com.deary.server.domain.profile.event.ProfileImageChangedEvent;
 import com.deary.server.domain.profile.event.ProfileNicknameChangedEvent;
 import com.deary.server.domain.report.entity.ReportTargetType;
@@ -74,6 +75,15 @@ public class AutoModerationListener {
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void moderateNickname(ProfileNicknameChangedEvent event) {
 		autoModerationService.moderateNickname(event.userId());
+	}
+
+	/**
+	 * 자기소개는 댓글처럼 걸리면 바로 숨기고 신고함 "AI 자동 숨김"에 올린다.
+	 */
+	@Async
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void moderateBio(ProfileBioChangedEvent event) {
+		autoModerationService.moderate(ReportTargetType.BIO, event.userId());
 	}
 
 }

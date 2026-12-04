@@ -48,7 +48,8 @@ storage:
     service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
     profile-bucket: ${SUPABASE_PROFILE_BUCKET:avatars}
     diary-bucket: ${SUPABASE_DIARY_BUCKET:diary-images}
-    download-url-expiration: ${SUPABASE_DOWNLOAD_URL_EXPIRATION:1h}
+    download-url-expiration: ${SUPABASE_DOWNLOAD_URL_EXPIRATION:24h}
+    download-url-reuse: ${SUPABASE_DOWNLOAD_URL_REUSE:12h}
 
 correction:
   claim-duration: ${CORRECTION_CLAIM_DURATION:30m}

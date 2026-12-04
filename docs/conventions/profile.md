@@ -1,0 +1,19 @@
+# 프로필
+
+자기소개, 공개 프로필, 프로필의 기록 모아 보기를 바꿀 때 읽는다. 회원가입 정보 저장은 `ProfileService.handleProfileSave`를 본다.
+
+## 자기소개
+
+- `profiles.bio`: 한 줄, 50자 이하. 앞뒤 공백은 빼고, 비우거나 null이면 지운다. 50자 초과·줄바꿈은 `COMMON_INVALID_INPUT`(400)이다.
+- 저장은 `PATCH /users/me/profile/bio`로 따로 한다. 옛 앱이 `PUT /users/me/profile`로 회원가입 정보를 저장해도 자기소개가 지워지지 않게 하기 위해서다. 두 저장 모두 프로필 `version`을 올린다.
+- 바뀐 자기소개는 저장 뒤 AI 자동 검수를 한다. 걸리면 댓글처럼 바로 숨기고(`bio_hidden_at`) 신고함 "AI 자동 숨김"(`targetType = BIO`, `targetId` = 사용자 ID)에 올린다. 사용자가 직접 신고하는 대상은 아니다(프로필은 `USER`로 신고).
+- 숨긴 자기소개는 다른 사람에게 null로 보이고, 본인에게는 내 프로필에서 그대로 보이며 `bioHidden`이 true다. 운영자의 숨김·되돌리기도 같은 컬럼을 쓴다. 자기소개를 바꾸면 숨김이 풀리고 다시 검수한다.
+
+## 공개 프로필
+
+- `GET /users/{userId}/profile`에 자기소개(`bio`)와 교정한 일기 수(`correctedDiaryCount`)를 붙인다.
+- 교정한 일기 수는 그 사람이 교정한 서로 다른 일기 수다. AI 교정(교정한 사람 없음)과 숨겨진 교정은 빼고, 지운 일기는 cascade로 빠진다.
+
+## 기록 모아 보기
+
+- `GET /users/{userId}/public-diaries/monthly?year&month`: 그 달의 공개 기록을 날짜순으로 내려 이전기록탭과 같은 배열로 보여 준다. 볼 수 있는 조건과 카드 형식은 최신순 목록(`GET /users/{userId}/public-diaries`)과 같다. 옛 앱이 쓰는 최신순 목록은 그대로 둔다.

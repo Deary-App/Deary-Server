@@ -89,8 +89,8 @@ public class ReportService {
 					.map(DiaryComment::getUser);
 			case USER -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
 					.map(Profile::getUser);
-			// 내 AI는 자동 검수로만 신고함에 올라온다.
-			case AI_PROFILE -> Optional.empty();
+			// 내 AI와 자기소개는 자동 검수로만 신고함에 올라온다.
+			case AI_PROFILE, BIO -> Optional.empty();
 		};
 	}
 

@@ -1,10 +1,13 @@
 package com.deary.server.global.storage;
 
 import com.deary.server.global.exception.CustomException;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -25,6 +28,8 @@ public class SupabaseStorageClient {
 
 	private final StorageProperties properties;
 	private final RestClient restClient;
+	// 같은 사진에 같은 URL을 돌려줘야 앱 이미지 캐시와 CDN이 재사용할 수 있어 서명 URL을 재사용 기간 동안 보관한다.
+	private final Map<String, CachedDownloadUrl> downloadUrlCache = new ConcurrentHashMap<>();
 
 	public SupabaseStorageClient(StorageProperties properties) {
 		this.properties = properties;
@@ -48,29 +53,52 @@ public class SupabaseStorageClient {
 
 	public String createDownloadUrl(String bucket, String path) {
 		ensureConfigured();
+		Instant now = Instant.now();
+		String cachedUrl = cachedDownloadUrl(bucket, path, now);
+		if (cachedUrl != null) {
+			return cachedUrl;
+		}
 		SignedDownloadResponse response = call("download-url", () -> restClient.post()
 				.uri("/object/sign/" + bucket + "/" + path)
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(Map.of("expiresIn", properties.downloadUrlExpiration().toSeconds()))
 				.retrieve()
 				.body(SignedDownloadResponse.class));
-		return absoluteUrl(response.signedURL());
+		String url = absoluteUrl(response.signedURL());
+		cacheDownloadUrl(bucket, path, url, now);
+		return url;
 	}
 
 	public Map<String, String> createDownloadUrls(String bucket, List<String> paths) {
 		if (paths.isEmpty() || !properties.configured()) {
 			return Map.of();
 		}
+		Instant now = Instant.now();
+		Map<String, String> urls = new HashMap<>();
+		List<String> unsignedPaths = new ArrayList<>();
+		for (String path : paths) {
+			String cachedUrl = cachedDownloadUrl(bucket, path, now);
+			if (cachedUrl != null) {
+				urls.put(path, cachedUrl);
+			} else if (!unsignedPaths.contains(path)) {
+				unsignedPaths.add(path);
+			}
+		}
+		if (unsignedPaths.isEmpty()) {
+			return urls;
+		}
 		SignedDownloadItem[] items = call("download-urls", () -> restClient.post()
 				.uri("/object/sign/" + bucket)
 				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("expiresIn", properties.downloadUrlExpiration().toSeconds(), "paths", paths))
+				.body(Map.of("expiresIn", properties.downloadUrlExpiration().toSeconds(), "paths", unsignedPaths))
 				.retrieve()
 				.body(SignedDownloadItem[].class));
-		Map<String, String> urls = new HashMap<>();
+		evictExpiredDownloadUrls(now);
 		for (SignedDownloadItem item : items) {
 			if (item.path() != null && item.signedURL() != null) {
-				urls.put(item.path(), absoluteUrl(item.signedURL()));
+				String url = absoluteUrl(item.signedURL());
+				urls.put(item.path(), url);
+				cacheDownloadUrl(bucket, item.path(), url, now);
 			}
 		}
 		return urls;
@@ -137,6 +165,26 @@ public class SupabaseStorageClient {
 		}
 	}
 
+	private String cachedDownloadUrl(String bucket, String path, Instant now) {
+		CachedDownloadUrl cached = downloadUrlCache.get(cacheKey(bucket, path));
+		if (cached == null || !cached.reusableAt(now)) {
+			return null;
+		}
+		return cached.url();
+	}
+
+	private void cacheDownloadUrl(String bucket, String path, String url, Instant issuedAt) {
+		downloadUrlCache.put(cacheKey(bucket, path), new CachedDownloadUrl(url, issuedAt.plus(properties.downloadUrlReuse())));
+	}
+
+	private void evictExpiredDownloadUrls(Instant now) {
+		downloadUrlCache.values().removeIf(cached -> !cached.reusableAt(now));
+	}
+
+	private static String cacheKey(String bucket, String path) {
+		return bucket + "/" + path;
+	}
+
 	private void ensureConfigured() {
 		if (!properties.configured()) {
 			log.warn("Storage 설정이 비어 있어 요청을 처리할 수 없습니다.");
@@ -165,6 +213,14 @@ public class SupabaseStorageClient {
 	}
 
 	private record StoredObject(String name) {
+	}
+
+	private record CachedDownloadUrl(String url, Instant reuseUntil) {
+
+		boolean reusableAt(Instant now) {
+			return now.isBefore(reuseUntil);
+		}
+
 	}
 
 }

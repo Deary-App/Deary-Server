@@ -83,4 +83,13 @@ public interface CorrectionRepository extends JpaRepository<Correction, Long> {
 	@Query("select c.request.id from Correction c where c.corrector.id = :correctorId")
 	List<Long> findAllRequestIdByCorrectorId(@Param("correctorId") Long correctorId);
 
+	/**
+	 * 이 사람이 교정한 일기 수. AI 교정은 교정한 사람이 없어 빠지고, 숨겨진 교정도 뺀다.
+	 */
+	@Query("""
+			select count(distinct c.request.diary.id) from Correction c
+			where c.corrector.id = :correctorId and c.hiddenAt is null
+			""")
+	long countCorrectedDiaryByCorrectorId(@Param("correctorId") Long correctorId);
+
 }

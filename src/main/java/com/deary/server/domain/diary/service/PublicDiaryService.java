@@ -9,6 +9,7 @@ import com.deary.server.domain.correction.repository.CorrectionRequestRepository
 import com.deary.server.domain.correction.service.CorrectionService;
 import com.deary.server.domain.diary.dto.response.DiaryAuthorResponse;
 import com.deary.server.domain.diary.dto.response.DiaryPhotoResponse;
+import com.deary.server.domain.diary.dto.response.PublicDiaryFindAllByMonthResponse;
 import com.deary.server.domain.diary.dto.response.PublicDiaryFindAllResponse;
 import com.deary.server.domain.group.exception.GroupErrorCode;
 import com.deary.server.domain.group.service.GroupService;
@@ -29,7 +30,9 @@ import com.deary.server.domain.report.service.ReportService;
 import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
 import com.deary.server.global.storage.SupabaseStorageClient;
+import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -86,6 +89,22 @@ public class PublicDiaryService {
 		return toPage(userId, diaries, size);
 	}
 
+	/**
+	 * 한 사용자의 그 달 공개 기록을 날짜순으로 조회한다. 프로필의 기록 모아 보기(이전기록탭과 같은 배열)에 쓴다.
+	 */
+	@Transactional(readOnly = true)
+	public PublicDiaryFindAllByMonthResponse findAllPublicDiaryByUserAndMonth(Long userId, Long authorId, int year,
+			int month) {
+		YearMonth yearMonth = toYearMonth(year, month);
+		profileService.findProfile(authorId);
+		if (blockService.isBlockedBetween(userId, authorId)) {
+			throw new CustomException(ProfileErrorCode.PROFILE_NOT_FOUND);
+		}
+		List<Diary> diaries = diaryRepository.findAllPublicDiaryByUserIdAndDiaryDateBetween(
+				userId, authorId, yearMonth.atDay(1), yearMonth.atEndOfMonth());
+		return new PublicDiaryFindAllByMonthResponse(year, month, toCards(userId, diaries));
+	}
+
 	@Transactional(readOnly = true)
 	public PublicDiaryFindResponse findPublicDiary(Long userId, Long diaryId) {
 		Diary diary = diaryRepository.findById(diaryId)
@@ -132,6 +151,13 @@ public class PublicDiaryService {
 		if (diaries.isEmpty()) {
 			return new PublicDiaryFindAllResponse(List.of(), null);
 		}
+		return new PublicDiaryFindAllResponse(toCards(userId, diaries), hasNext ? diaries.getLast().getId() : null);
+	}
+
+	private List<PublicDiaryFindAllResponse.PublicDiaryCard> toCards(Long userId, List<Diary> diaries) {
+		if (diaries.isEmpty()) {
+			return List.of();
+		}
 		List<Long> diaryIds = diaries.stream().map(Diary::getId).toList();
 		Map<Long, Profile> profiles = profileService.findAllProfileById(
 				diaries.stream().map(diary -> diary.getUser().getId()).distinct().toList());
@@ -145,7 +171,7 @@ public class PublicDiaryService {
 		Map<Long, DiaryLikeSummary> likes = diaryLikeService.findAllDiaryLikeSummary(userId, diaryIds);
 		Map<Long, Long> commentCounts = diaryCommentService.countAllDiaryComment(diaryIds);
 		Instant now = Instant.now();
-		List<PublicDiaryFindAllResponse.PublicDiaryCard> cards = diaries.stream()
+		return diaries.stream()
 				.map(diary -> new PublicDiaryFindAllResponse.PublicDiaryCard(
 						diary.getId(),
 						diary.getDiaryDate(),
@@ -160,7 +186,14 @@ public class PublicDiaryService {
 						likes.getOrDefault(diary.getId(), DiaryLikeSummary.NONE).likedByMe(),
 						commentCounts.getOrDefault(diary.getId(), 0L)))
 				.toList();
-		return new PublicDiaryFindAllResponse(cards, hasNext ? diaries.getLast().getId() : null);
+	}
+
+	private YearMonth toYearMonth(int year, int month) {
+		try {
+			return YearMonth.of(year, month);
+		} catch (DateTimeException exception) {
+			throw new CustomException(DiaryErrorCode.INVALID_MONTH);
+		}
 	}
 
 	private boolean isVisibleCorrection(Long userId, PublicCorrectionResponse correction) {
