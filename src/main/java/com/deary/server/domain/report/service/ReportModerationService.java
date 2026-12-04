@@ -157,6 +157,7 @@ public class ReportModerationService {
 			case COMMENT -> diaryCommentRepository.findById(report.getTargetId())
 					.orElseThrow(() -> new CustomException(ReportErrorCode.TARGET_GONE))
 					.hide(now);
+			case BIO -> profileService.findProfile(findTargetUser(report).getId()).hideBio(now);
 		}
 	}
 
@@ -186,6 +187,8 @@ public class ReportModerationService {
 			case GROUP, AI_PROFILE -> {
 			}
 			case COMMENT -> diaryCommentRepository.findById(report.getTargetId()).ifPresent(DiaryComment::unhide);
+			case BIO -> Optional.ofNullable(profileService.findAllProfileById(List.of(report.getTargetId()))
+					.get(report.getTargetId())).ifPresent(Profile::unhideBio);
 		}
 	}
 
@@ -226,6 +229,9 @@ public class ReportModerationService {
 					.map(comment -> new AutoModerationTarget(comment.getContent(), List.of()));
 			case AI_PROFILE -> aiProfileService.findSavedAiProfileInfo(targetId)
 					.map(this::toAiProfileModerationTarget);
+			case BIO -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
+					.filter(profile -> profile.getBio() != null && !profile.isBioHidden())
+					.map(profile -> new AutoModerationTarget(profile.getBio(), List.of()));
 		};
 	}
 
@@ -305,6 +311,11 @@ public class ReportModerationService {
 				comment.hide(now);
 				return comment.getUser();
 			});
+			case BIO -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
+					.map(profile -> {
+						profile.hideBio(now);
+						return profile.getUser();
+					});
 		};
 		if (targetUser.isEmpty()) {
 			return;
@@ -366,6 +377,8 @@ public class ReportModerationService {
 				profile == null ? null : storageClient.publicUrl(storageProperties.profileBucket(),
 						profile.getProfileImagePath()),
 				profile != null && profile.isProfileImageHidden(),
+				profile == null ? null : profile.getBio(),
+				profile != null && profile.isBioHidden(),
 				user.isSuspended(),
 				reportRepository.countReportByTargetUserId(user.getId())
 		);

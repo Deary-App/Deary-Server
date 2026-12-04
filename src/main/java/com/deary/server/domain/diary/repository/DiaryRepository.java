@@ -78,6 +78,25 @@ public interface DiaryRepository extends JpaRepository<Diary, Long> {
 	List<Diary> findAllGroupDiary(@Param("viewerId") Long viewerId, @Param("groupId") Long groupId,
 			@Param("cursor") Long cursor, Limit limit);
 
+	/**
+	 * 한 사용자의 그 달 공개 기록을 날짜순으로. 볼 수 있는 조건은 최신순 목록(findAllPublicDiaryByUserId)과 같다.
+	 */
+	@Query("""
+			select d from Diary d
+			where d.user.id = :userId
+			and d.diaryDate between :from and :to
+			and (d.user.id = :viewerId or (d.isPublic = true and d.hiddenAt is null and d.user.suspendedAt is null))
+			and not exists (
+				select r.id from Report r
+				where r.reporter.id = :viewerId
+				and r.targetType = com.deary.server.domain.report.entity.ReportTargetType.DIARY
+				and r.targetId = d.id
+			)
+			order by d.diaryDate asc
+			""")
+	List<Diary> findAllPublicDiaryByUserIdAndDiaryDateBetween(@Param("viewerId") Long viewerId,
+			@Param("userId") Long userId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
 	@Query("""
 			select d from Diary d
 			where d.user.id = :userId
