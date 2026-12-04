@@ -1,6 +1,7 @@
 package com.deary.server.domain.group.controller;
 
 import com.deary.server.domain.group.dto.request.GroupAiProfileModifyRequest;
+import com.deary.server.domain.group.dto.request.GroupNotificationModifyRequest;
 import com.deary.server.domain.group.dto.request.GroupSaveRequest;
 import com.deary.server.domain.group.dto.response.GroupAiProfileFindResponse;
 import com.deary.server.domain.group.dto.response.GroupFindAllResponse;
@@ -85,6 +86,21 @@ public class GroupController {
 			@Valid @RequestBody GroupSaveRequest request
 	) {
 		return BaseResponse.ok("그룹 이름을 바꿨습니다.", groupService.modifyGroupName(authUser.userId(), groupId, request));
+	}
+
+	@Operation(summary = "그룹 새 기록 알림 설정", description = "이 그룹에 멤버가 새 기록을 올렸을 때 푸시를 받을지 정한다. 멤버마다 따로 정하고, 꺼도 알림함에는 쌓인다. 그룹에 들어오면 켜진 상태로 시작한다.")
+	@ApiResponse(responseCode = "200", description = "변경 성공. 바뀐 그룹 정보 반환")
+	@ApiResponse(responseCode = "400", description = "입력 오류 (COMMON_INVALID_INPUT)",
+			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+	@ApiResponse(responseCode = "404", description = "없거나 삭제됐거나 내가 멤버가 아님 (GROUP_NOT_FOUND)",
+			content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+	@PutMapping("/groups/{groupId}/notification-setting")
+	public BaseResponse<GroupFindResponse> updateGroupNotification(
+			@AuthenticationPrincipal AuthUser authUser,
+			@PathVariable Long groupId,
+			@Valid @RequestBody GroupNotificationModifyRequest request
+	) {
+		return BaseResponse.ok("그룹 알림 설정을 바꿨습니다.", groupService.modifyGroupNotification(authUser.userId(), groupId, request));
 	}
 
 	@Operation(summary = "그룹 삭제", description = "그룹장만 삭제할 수 있다. 멤버는 모두 빠지고 그룹 코드·초대 링크는 더 쓸 수 없다.")

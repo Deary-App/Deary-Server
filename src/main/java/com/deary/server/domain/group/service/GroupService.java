@@ -3,6 +3,7 @@ package com.deary.server.domain.group.service;
 import com.deary.server.domain.ai.entity.AiProfileInfo;
 import com.deary.server.domain.ai.service.AiProfileService;
 import com.deary.server.domain.group.dto.request.GroupAiProfileModifyRequest;
+import com.deary.server.domain.group.dto.request.GroupNotificationModifyRequest;
 import com.deary.server.domain.group.dto.request.GroupSaveRequest;
 import com.deary.server.domain.group.dto.response.GroupAiProfileFindResponse;
 import com.deary.server.domain.group.dto.response.GroupFindAllResponse;
@@ -90,7 +91,8 @@ public class GroupService {
 						member.getGroup().getId(),
 						member.getGroup().getName(),
 						counts.getOrDefault(member.getGroup().getId(), 0L),
-						member.getRole()))
+						member.getRole(),
+						member.isDiaryNotification()))
 				.toList());
 	}
 
@@ -168,6 +170,16 @@ public class GroupService {
 	@Transactional(readOnly = true)
 	public GroupFindResponse findGroup(Long userId, Long groupId) {
 		GroupMember membership = findMembership(userId, groupId);
+		return toResponse(membership.getGroup(), membership, groupMemberRepository.countGroupMemberByGroupId(groupId));
+	}
+
+	/**
+	 * 이 그룹의 새 기록 알림(푸시)을 켜고 끈다. 멤버마다 따로 정한다.
+	 */
+	@Transactional
+	public GroupFindResponse modifyGroupNotification(Long userId, Long groupId, GroupNotificationModifyRequest request) {
+		GroupMember membership = findMembership(userId, groupId);
+		membership.modifyDiaryNotification(request.diaryNotification());
 		return toResponse(membership.getGroup(), membership, groupMemberRepository.countGroupMemberByGroupId(groupId));
 	}
 
@@ -388,7 +400,7 @@ public class GroupService {
 
 	private GroupFindResponse toResponse(Group group, GroupMember membership, long memberCount) {
 		return new GroupFindResponse(group.getId(), group.getName(), memberCount, membership.getRole(),
-				group.getInviteCode(), groupProperties.inviteUrlBase() + group.getInviteCode());
+				group.getInviteCode(), groupProperties.inviteUrlBase() + group.getInviteCode(), membership.isDiaryNotification());
 	}
 
 	private GroupAiProfileFindResponse toAiProfileResponse(GroupMember membership, AiProfileInfo info) {
