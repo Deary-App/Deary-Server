@@ -95,7 +95,7 @@ public class DiaryService {
 				profile.getLearningLanguage(), request.publicOrDefault());
 		diary.changeAudience(request.publicOrDefault(), groups);
 		request.photos().forEach(photo -> diary.addPhoto(photo.path(), new DiaryPhoto.Layout(
-				photo.positionX(), photo.positionY(), photo.scale(), photo.rotation())));
+				photo.positionX(), photo.positionY(), photo.scale(), photo.rotation(), photo.shape())));
 		sentences.forEach(diary::addSentence);
 		try {
 			diaryRepository.saveAndFlush(diary);
