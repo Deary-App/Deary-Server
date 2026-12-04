@@ -4,7 +4,7 @@
 
 ## 서비스 알림
 
-- 교정 도착(`CORRECTION`), 고마워요(`CORRECTION_REACTION`), 댓글(`COMMENT`), 답글(`COMMENT_REPLY`, `diaryId`·`commentId`(답글)·`parentCommentId`), AI 교정 실패(`AI_CORRECTION_FAILED`), AI 교정 안내(`AI_NUDGE`)는 이벤트가 생기면 `PushNotificationListener`가 커밋 뒤 따로 보낸다. 문구는 `PushMessage`에 ko·ja·en으로 두고 기기 언어(`push_tokens.language`)로 고른다.
+- 교정 도착(`CORRECTION`), 고마워요(`CORRECTION_REACTION`), 댓글(`COMMENT`), 답글(`COMMENT_REPLY`, `diaryId`·`commentId`(답글)·`parentCommentId`), 그룹 새 기록(`GROUP_DIARY`, `diaryId`·`groupId`, 여러 사람에게 100건씩 나눠 보냄), AI 교정 실패(`AI_CORRECTION_FAILED`), AI 교정 안내(`AI_NUDGE`)는 이벤트가 생기면 `PushNotificationListener`가 커밋 뒤 따로 보낸다. 문구는 `PushMessage`에 ko·ja·en으로 두고 기기 언어(`push_tokens.language`)로 고른다.
 - 서비스 알림은 모두 보내기 전에 받는 사람의 알림함(`notifications`)에 먼저 쌓는다. 알림함 저장이 실패해도 푸시는 보낸다. AI 교정 실패·AI 교정 안내는 끌 수 없다.
 - 기존 푸시의 `type`과 data는 옛 앱 호환을 위해 바꾸지 않는다.
 - 모든 푸시는 `ExpoPushClient`로 보내고, Expo가 '등록되지 않은 기기'로 알려 준 토큰은 바로 지우며 접수표(`push_tickets`)는 `PushReceiptScheduler`가 나중에 확인한다.
@@ -16,7 +16,7 @@
 - 조회(`GET /users/me/notifications`, 최신순, 커서)할 때 상대 닉네임·사진과 AI 교정의 지금 AI 이름을 붙인다. 서로 차단한 사람이 일으킨 알림과 숨겨졌거나 자리만 남은 댓글의 알림은 목록과 안 읽은 수(`GET /users/me/notifications/unread-count`)에서 함께 뺀다.
 - 읽음은 하나씩(`PATCH /users/me/notifications/{id}/read`, 멱등) 또는 모두(`PATCH /users/me/notifications/read-all`) 바꾼다.
 - 90일(`notification.retention-days`)이 지난 알림은 `NotificationCleanupScheduler`가 매일 새벽 4시(한국시간)에 지운다.
-- 알림 설정(`notification_settings`, `GET`/`PUT /users/me/notification-settings`)은 교정(고마워요 포함)·댓글·답글 푸시를 켜고 끈다. 행이 없으면 모두 켜진 것이다. 꺼도 알림함에는 쌓고 푸시만 보내지 않는다. 그룹 새 기록 알림은 그룹마다 따로 정한다. 9시 알림은 앱 로컬 알림이라 서버가 관리하지 않는다.
+- 알림 설정(`notification_settings`, `GET`/`PUT /users/me/notification-settings`)은 교정(고마워요 포함)·댓글·답글 푸시를 켜고 끈다. 행이 없으면 모두 켜진 것이다. 꺼도 알림함에는 쌓고 푸시만 보내지 않는다. 그룹 새 기록 알림은 그룹마다 따로 정한다(`PUT /groups/{groupId}/notification-setting`, [group.md](group.md)). 9시 알림은 앱 로컬 알림이라 서버가 관리하지 않는다.
 - 앱은 푸시 토큰을 등록할 때 앱 버전(`push_tokens.app_version`, 선택)을 보낸다. 앱보다 서버를 먼저 배포하므로 새 종류 알림(답글·그룹 새 기록)의 푸시는 기준 버전(`push.new-type-min-app-version`, `PUSH_NEW_TYPE_MIN_APP_VERSION`, 예: 1.5.0) 이상인 기기에만 보낸다. 기준을 비우면 새 종류 푸시는 보내지 않고 알림함에만 쌓는다. 옛 앱은 버전을 보내지 않아 비어 있어 받지 않는다.
 
 ## 운영자 푸시
