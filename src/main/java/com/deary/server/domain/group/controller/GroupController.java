@@ -88,7 +88,7 @@ public class GroupController {
 		return BaseResponse.ok("그룹 이름을 바꿨습니다.", groupService.modifyGroupName(authUser.userId(), groupId, request));
 	}
 
-	@Operation(summary = "그룹 새 기록 알림 설정", description = "이 그룹에 멤버가 새 기록을 올렸을 때 푸시를 받을지 정한다. 멤버마다 따로 정하고, 꺼도 알림함에는 쌓인다. 그룹에 들어오면 켜진 상태로 시작한다.")
+	@Operation(summary = "그룹 새 기록 알림 설정", description = "이 그룹에 멤버가 새 기록을 올렸을 때 푸시를 받을지 정한다. 멤버마다 따로 정하고, 꺼도 알림함에는 쌓인다. 그룹에 들어오면 켜진 상태로 시작한다. 알림 설정의 그룹 새 기록 전체 설정(groupDiary)이 꺼져 있으면 여기를 켜 두어도 푸시하지 않는다.")
 	@ApiResponse(responseCode = "200", description = "변경 성공. 바뀐 그룹 정보 반환")
 	@ApiResponse(responseCode = "400", description = "입력 오류 (COMMON_INVALID_INPUT)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))

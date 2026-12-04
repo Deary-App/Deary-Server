@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 알림 종류별 푸시 수신 설정. 저장한 적이 없으면 모두 켜진 것으로 본다. 그룹 새 기록 알림은 그룹마다 따로 정한다.
+ * 알림 종류별 푸시 수신 설정. 저장한 적이 없으면 모두 켜진 것으로 본다. 그룹 새 기록 알림은 전체 설정과 그룹마다 정한 설정이 모두 켜져야 푸시한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -33,7 +33,7 @@ public class NotificationSettingService {
 		userService.findUser(userId);
 		NotificationSetting setting = notificationSettingRepository.findById(userId)
 				.orElseGet(() -> NotificationSetting.createDefault(userId));
-		setting.modify(request.correction(), request.comment(), request.commentReply());
+		setting.modify(request.correction(), request.comment(), request.commentReply(), request.groupDiary());
 		try {
 			notificationSettingRepository.saveAndFlush(setting);
 		} catch (DataIntegrityViolationException exception) {
