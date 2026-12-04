@@ -8,6 +8,7 @@ import com.deary.server.domain.push.entity.AdminPushNotification;
 import com.deary.server.domain.push.entity.PushLanguage;
 import com.deary.server.domain.push.entity.PushToken;
 import com.deary.server.domain.push.event.AdminPushRequestedEvent;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -93,7 +94,9 @@ public class AdminPushNotificationListener {
 	private void registerAnnouncement(Long notificationId, List<PushToken> tokens) {
 		try {
 			Map<Long, PushLanguage> languagesByUserId = new HashMap<>();
-			tokens.forEach(token -> languagesByUserId.put(token.getUser().getId(), token.getLanguage()));
+			tokens.stream()
+					.sorted(Comparator.comparing(PushToken::getUpdatedAt))
+					.forEach(token -> languagesByUserId.put(token.getUser().getId(), token.getLanguage()));
 			notificationService.registerAllAnnouncement(notificationId, languagesByUserId);
 		} catch (RuntimeException exception) {
 			log.warn("운영자 푸시 알림함 저장 실패 notificationId={} error={}", notificationId, exception.getClass().getSimpleName());
