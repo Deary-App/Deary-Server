@@ -86,8 +86,11 @@ public class DiaryCommentService {
 				? DiaryComment.create(diary, user, content)
 				: DiaryComment.createReply(parent, user, content));
 		diaryCommentRepository.flush();
+		// 그룹을 나가는 등으로 원댓글 작성자가 이제 이 기록을 볼 수 없으면 답글 알림을 보내지 않는다.
+		Long parentAuthorId = parent == null || !diaryVisibilityService.isVisible(parent.getUser().getId(), diary)
+				? null : parent.getUser().getId();
 		eventPublisher.publishEvent(new DiaryCommentCreatedEvent(comment.getId(), diaryId, diary.getUser().getId(), userId,
-				parent == null ? null : parent.getId(), parent == null ? null : parent.getUser().getId(), content));
+				parent == null ? null : parent.getId(), parentAuthorId, content));
 		return toComment(userId, diary, comment, profileService.findAllProfileById(List.of(userId)), List.of());
 	}
 
@@ -178,8 +181,9 @@ public class DiaryCommentService {
 			Map<Long, Profile> profiles, List<DiaryCommentFindAllResponse.Comment> replies) {
 		Long parentId = comment.isReply() ? comment.getParent().getId() : null;
 		if (!comment.isVisibleTo(viewerId)) {
+			// 숨김·정지로 내용만 가린 자리는 기록 작성자가 지울 수 있다. 이미 지운 자리는 지울 수 없다.
 			return new DiaryCommentFindAllResponse.Comment(comment.getId(), parentId, true, null, null, null, "",
-					comment.getCreatedAt(), false, false, false, replies);
+					comment.getCreatedAt(), false, false, !comment.isDeleted() && comment.isRemovableBy(viewerId), replies);
 		}
 		Long writerId = comment.getUser().getId();
 		Profile profile = profiles.get(writerId);
