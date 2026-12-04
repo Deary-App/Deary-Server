@@ -5,7 +5,7 @@
 ## 서비스 알림
 
 - 교정 도착(`CORRECTION`), 고마워요(`CORRECTION_REACTION`), 댓글(`COMMENT`), AI 교정 실패(`AI_CORRECTION_FAILED`), AI 교정 안내(`AI_NUDGE`)는 이벤트가 생기면 `PushNotificationListener`가 커밋 뒤 따로 보낸다. 문구는 `PushMessage`에 ko·ja·en으로 두고 기기 언어(`push_tokens.language`)로 고른다.
-- 서비스 알림은 모두 보내기 전에 받는 사람의 알림함(`notifications`)에 먼저 쌓는다. 알림함 저장이 실패해도 푸시는 보낸다. AI 교정 실패·AI 교정 안내는 끌 수 없다.
+- 서비스 알림은 모두 보내기 전에 받는 사람의 알림함(`notifications`)에 먼저 쌓는다. 알림함 저장이 실패해도 푸시는 보내지만, 알림 설정을 확인하지 못하면 보내지 않는다. AI 교정 실패·AI 교정 안내는 끌 수 없다.
 - 기존 푸시의 `type`과 data는 옛 앱 호환을 위해 바꾸지 않는다.
 - 모든 푸시는 `ExpoPushClient`로 보내고, Expo가 '등록되지 않은 기기'로 알려 준 토큰은 바로 지우며 접수표(`push_tickets`)는 `PushReceiptScheduler`가 나중에 확인한다.
 
