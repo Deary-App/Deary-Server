@@ -76,8 +76,10 @@ public class MessageService {
 				.collect(Collectors.toMap(Message::getId, Function.identity()));
 		Map<Long, Profile> profiles = profileService.findAllProfileById(threads.stream()
 				.map(MessageRepository.MessageThread::getCounterpartId).toList());
+		// 두 조회 사이에 상대가 탈퇴하면 마지막 쪽지가 함께 지워지므로 그 상대는 뺀다. 커서는 빼기 전 기준이다.
 		return new MessageThreadFindAllResponse(
 				threads.stream()
+						.filter(thread -> lastMessages.containsKey(thread.getLastMessageId()))
 						.map(thread -> {
 							Message last = lastMessages.get(thread.getLastMessageId());
 							return new MessageThreadFindAllResponse.Thread(
