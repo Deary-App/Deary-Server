@@ -86,8 +86,8 @@ public class DiaryCommentService {
 				? DiaryComment.create(diary, user, content)
 				: DiaryComment.createReply(parent, user, content));
 		diaryCommentRepository.flush();
-		// 그룹을 나가는 등으로 원댓글 작성자가 이제 이 기록을 볼 수 없으면 답글 알림을 보내지 않는다.
-		Long parentAuthorId = parent == null || !diaryVisibilityService.isVisible(parent.getUser().getId(), diary)
+		// 원댓글 작성자가 이제 이 기록을 볼 수 없으면(그룹을 나감, 기록 작성자와 차단, 기록 신고) 답글 알림을 보내지 않는다.
+		Long parentAuthorId = parent == null || !canAccessDiary(parent.getUser().getId(), diary)
 				? null : parent.getUser().getId();
 		eventPublisher.publishEvent(new DiaryCommentCreatedEvent(comment.getId(), diaryId, diary.getUser().getId(), userId,
 				parent == null ? null : parent.getId(), parentAuthorId));
@@ -144,15 +144,22 @@ public class DiaryCommentService {
 	private Diary findCommentableDiary(Long userId, Long diaryId) {
 		Diary diary = diaryRepository.findById(diaryId)
 				.orElseThrow(() -> new CustomException(DiaryErrorCode.DIARY_NOT_FOUND));
-		if (!diaryVisibilityService.isVisible(userId, diary)
-				|| blockService.isBlockedBetween(userId, diary.getUser().getId())
-				|| reportService.hasReported(userId, ReportTargetType.DIARY, diaryId)) {
+		if (!canAccessDiary(userId, diary)) {
 			throw new CustomException(DiaryErrorCode.DIARY_NOT_FOUND);
 		}
 		if (diary.isPrivate()) {
 			throw new CustomException(DiaryCommentErrorCode.PRIVATE_DIARY);
 		}
 		return diary;
+	}
+
+	/**
+	 * 볼 수 있고, 기록 작성자와 서로 차단하지 않았고, 내가 신고하지 않은 기록인지.
+	 */
+	private boolean canAccessDiary(Long userId, Diary diary) {
+		return diaryVisibilityService.isVisible(userId, diary)
+				&& !blockService.isBlockedBetween(userId, diary.getUser().getId())
+				&& !reportService.hasReported(userId, ReportTargetType.DIARY, diary.getId());
 	}
 
 	/**
