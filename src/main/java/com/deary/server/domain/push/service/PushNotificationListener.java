@@ -103,7 +103,8 @@ public class PushNotificationListener {
 	}
 
 	/**
-	 * 알림함에 쌓고, 받는 사람이 이 종류의 푸시를 켜 두었는지 돌려준다. 알림함 저장이 실패해도 푸시는 보낸다.
+	 * 알림함에 쌓고, 받는 사람이 이 종류의 푸시를 켜 두었는지 돌려준다. 알림함 저장이 실패해도 푸시는 보내지만,
+	 * 설정을 확인하지 못하면 끈 사람에게 가지 않도록 보내지 않는다.
 	 */
 	private boolean registerNotification(Notification notification) {
 		try {
@@ -117,7 +118,7 @@ public class PushNotificationListener {
 		} catch (RuntimeException exception) {
 			log.warn("알림 설정 조회 실패 type={} recipientId={} error={}", notification.getType(), notification.getUserId(),
 					exception.getClass().getSimpleName());
-			return true;
+			return false;
 		}
 	}
 
