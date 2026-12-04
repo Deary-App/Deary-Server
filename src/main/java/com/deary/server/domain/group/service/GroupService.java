@@ -29,6 +29,7 @@ import com.deary.server.global.exception.CustomException;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -107,6 +108,23 @@ public class GroupService {
 	@Transactional(readOnly = true)
 	public List<Long> findAllGroupMemberUserId(Long groupId) {
 		return groupMemberRepository.findAllUserIdByGroupId(groupId);
+	}
+
+	/**
+	 * 그룹에 공개한 새 기록을 알릴 사람. 작성자 본인·서로 차단한 사람·정지된 사람은 빼고, 여러 그룹에 함께 있어도 한 번만 넣는다.
+	 * 알림을 켜 둔 그룹이 있으면 그 그룹(먼저 들어간 그룹 우선)으로 알린다.
+	 */
+	@Transactional(readOnly = true)
+	public List<GroupDiaryRecipient> findAllGroupDiaryRecipient(Long diaryId, Long authorId) {
+		Map<Long, GroupMember> chosen = new LinkedHashMap<>();
+		for (GroupMember member : groupMemberRepository.findAllGroupDiaryRecipient(diaryId, authorId)) {
+			chosen.merge(member.getUser().getId(), member,
+					(current, candidate) -> !current.isDiaryNotification() && candidate.isDiaryNotification() ? candidate : current);
+		}
+		return chosen.entrySet().stream()
+				.map(entry -> new GroupDiaryRecipient(entry.getKey(), entry.getValue().getGroup().getId(),
+						entry.getValue().getGroup().getName(), entry.getValue().isDiaryNotification()))
+				.toList();
 	}
 
 	/**
