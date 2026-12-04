@@ -38,18 +38,22 @@ public class PushToken extends BaseTimeEntity {
 	@Column(name = "language", nullable = false, length = 2)
 	private PushLanguage language;
 
+	@Column(name = "app_version", length = 20)
+	private String appVersion;
+
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "user_id", nullable = false)
 	private User user;
 
-	private PushToken(User user, String token, PushLanguage language) {
+	private PushToken(User user, String token, PushLanguage language, String appVersion) {
 		this.user = user;
 		this.token = token;
 		this.language = language;
+		this.appVersion = appVersion;
 	}
 
-	public static PushToken create(User user, String token, PushLanguage language) {
-		return new PushToken(user, token, language);
+	public static PushToken create(User user, String token, PushLanguage language, String appVersion) {
+		return new PushToken(user, token, language, appVersion);
 	}
 
 }
