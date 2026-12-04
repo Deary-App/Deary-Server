@@ -182,6 +182,7 @@ public class AutoModerationService {
 			case COMMENT -> "comment on a diary";
 			case GROUP -> "group name and group AI profile";
 			case AI_PROFILE -> "user's AI profile name and tone";
+			case BIO -> "user's profile bio";
 			default -> "user text";
 		};
 	}
