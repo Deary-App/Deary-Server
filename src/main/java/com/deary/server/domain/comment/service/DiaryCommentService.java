@@ -62,8 +62,10 @@ public class DiaryCommentService {
 				.map(comment -> comment.getUser().getId())
 				.distinct()
 				.toList());
+		// 두 조회 사이에 마지막 답글이 지워지면 답글 없는 자리가 남으므로 뺀다. 커서는 빼기 전 원댓글 기준이다.
 		return new DiaryCommentFindAllResponse(
 				roots.stream()
+						.filter(root -> root.isVisibleTo(userId) || repliesByParentId.containsKey(root.getId()))
 						.map(root -> toComment(userId, diary, root, profiles,
 								repliesByParentId.getOrDefault(root.getId(), List.of()).stream()
 										.map(reply -> toComment(userId, diary, reply, profiles, List.of()))
