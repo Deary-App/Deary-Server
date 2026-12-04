@@ -6,6 +6,7 @@ import com.deary.server.domain.ai.service.AiCorrectionUsageService;
 import com.deary.server.domain.ai.service.AiProfileService;
 import com.deary.server.domain.block.service.BlockService;
 import com.deary.server.domain.correction.dto.request.CorrectionSaveRequest;
+import com.deary.server.domain.correction.dto.response.CollectedStarCreateResponse;
 import com.deary.server.domain.correction.dto.response.CorrectionClaimResponse;
 import com.deary.server.domain.correction.dto.response.CorrectionCreateResponse;
 import com.deary.server.domain.correction.dto.response.CorrectionFindAllResponse;
@@ -278,6 +279,20 @@ public class CorrectionService {
 	@Transactional
 	public void modifyAllCorrectionReactionRead(Long userId) {
 		correctionReactionRepository.updateAllCorrectionReactionReadByCorrectorId(userId, Instant.now());
+	}
+
+	/**
+	 * 프로필 종이별 보관함에서 별 하나를 옮긴다. 가장 오래된, 옮기지 않은 내 교정 하나에 옮긴 시각을 남긴다.
+	 * 옮길 별이 없으면 바꾸지 않고 지금 숫자만 돌려준다.
+	 */
+	@Transactional
+	public CollectedStarCreateResponse generateCollectedStar(Long userId) {
+		boolean collected = correctionRepository.updateOldestUncollectedStarCollected(userId) > 0;
+		return new CollectedStarCreateResponse(
+				collected,
+				correctionRepository.countUncollectedStarByCorrectorId(userId),
+				correctionRepository.countCorrectedDiaryByCorrectorId(userId)
+		);
 	}
 
 	@Transactional(readOnly = true)
