@@ -64,8 +64,12 @@
 
 단일 팟을 자동 확장으로 바꾸는 명령은 없어서, 새 앱을 만들고 주소를 옮긴다. 비밀값이 들어가므로 사람이 직접 실행한다.
 
-1. 운영 환경변수 파일을 저장소 밖에 만든다(커밋 금지). 키는 `onpod app env list deary-server`로 확인한다: `ADMIN_API_KEY`, `APPLE_CLIENT_IDS`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_TEAM_ID`, `DB_PASSWORD`, `DB_URL`, `DB_USERNAME`, `GOOGLE_CLIENT_IDS`, `JWT_SECRET`, `OPENAI_API_KEY`, `REPORT_ADMIN_URL`, `REPORT_WEBHOOK_URL`, `SENTRY_DSN`, `SPRING_PROFILES_ACTIVE`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`. 값은 onpod에서 보여 주지 않으므로 보관해 둔 값을 쓴다. `JWT_SECRET`이 다르면 기존 로그인이 모두 풀린다.
-2. 지금 운영 중인 코드(`deploy` 브랜치)로 새 앱을 임시 주소에 띄운다.
+1. 운영 환경변수 파일을 저장소 밖에 만든다(커밋 금지). **옮길 키는 아래 목록이 아니라 `onpod app env list deary-server`에 나온 키 전부다.** 목록은 빠뜨리기 쉬운 키를 확인하는 용도다.
+   - 필수: `SPRING_PROFILES_ACTIVE`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APPLE_CLIENT_IDS`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `GOOGLE_CLIENT_IDS`, `ADMIN_API_KEY`
+   - 운영에서 설정했으면 함께: `AI_CORRECTION_PROVIDER`, `AI_CORRECTION_API_KEY`, `AI_CORRECTION_MODEL` 등 `AI_CORRECTION_*`, `OPENAI_API_KEY`, `MODERATION_*`, `REPORT_WEBHOOK_URL`, `REPORT_ADMIN_URL`, `SENTRY_DSN`, `SENTRY_TRACES_SAMPLE_RATE`, `SWAGGER_ENABLED`, `GROUP_INVITE_URL_BASE`, `PUSH_ENABLED`, `EXPO_ACCESS_TOKEN`, `SUPABASE_*_BUCKET`, `SUPABASE_DOWNLOAD_URL_*`, `JWT_*_EXPIRATION`, `DB_POOL_SIZE`, `SHUTDOWN_TIMEOUT`
+   - 값은 onpod에서 보여 주지 않으므로 보관해 둔 값을 쓴다. `JWT_SECRET`이 다르면 기존 로그인이 모두 풀리고, `AI_CORRECTION_*`·`OPENAI_API_KEY`를 빠뜨리면 AI 교정·자동 검수가 조용히 꺼진다.
+   - DB는 그때 운영 중인 DB 값을 그대로 쓴다. onpod `deary-db`로 옮기는 작업(#150)을 나중에 하면 그때 `onpod app env set deary-api ...`로 `deary-api`의 DB 값을 바꾼다.
+2. 지금 운영 중인 코드(`deploy` 브랜치)로 새 앱을 임시 주소에 띄운다. 운영 반영 PR이 열려 있으면 먼저 머지·배포해 `deploy`를 최신으로 맞춘다.
    ```bash
    onpod app deploy --name deary-api --build . --build-tag deary-api:<deploy 커밋 12자리> --shape autoscale --scale 1-1 --port 8080 --slug deary-api --env-file <1의 파일>
    ```
