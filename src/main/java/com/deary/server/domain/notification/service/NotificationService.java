@@ -107,7 +107,8 @@ public class NotificationService {
 				notification.getType(),
 				profile == null ? null : new NotificationFindAllResponse.Actor(
 						profile.getUserId(), profile.getNickname(), profileService.profileImageUrl(profile)),
-				notification.getActorId() == null ? aiNames.get(notification.getCorrectionId()) : null,
+				notification.getActorId() == null && notification.getCorrectionId() != null
+						? aiNames.get(notification.getCorrectionId()) : null,
 				notification.getDiaryId(),
 				notification.getCommentId(),
 				notification.getGroupId(),
