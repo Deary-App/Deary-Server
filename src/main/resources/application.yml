@@ -48,7 +48,8 @@ storage:
     service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
     profile-bucket: ${SUPABASE_PROFILE_BUCKET:avatars}
     diary-bucket: ${SUPABASE_DIARY_BUCKET:diary-images}
-    download-url-expiration: ${SUPABASE_DOWNLOAD_URL_EXPIRATION:1h}
+    download-url-expiration: ${SUPABASE_DOWNLOAD_URL_EXPIRATION:24h}
+    download-url-reuse: ${SUPABASE_DOWNLOAD_URL_REUSE:12h}
 
 correction:
   claim-duration: ${CORRECTION_CLAIM_DURATION:30m}
@@ -119,6 +120,10 @@ push:
   expo:
     enabled: ${PUSH_ENABLED:true}
     access-token: ${EXPO_ACCESS_TOKEN:}
+
+notification:
+  # 알림함에 알림을 남겨 두는 날 수. 지나면 매일 새벽 4시(한국시간)에 지운다
+  retention-days: 90
 
 logging:
   pattern:

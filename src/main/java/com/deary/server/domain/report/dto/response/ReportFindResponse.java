@@ -4,6 +4,7 @@ import com.deary.server.domain.report.entity.ReportReason;
 import com.deary.server.domain.report.entity.ReportSource;
 import com.deary.server.domain.report.entity.ReportStatus;
 import com.deary.server.domain.report.entity.ReportTargetType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -38,6 +39,9 @@ public record ReportFindResponse(
 			String nickname,
 			String profileImageUrl,
 			boolean profileImageHidden,
+			@Schema(description = "자기소개 원문(숨겨졌어도 운영자는 본다)")
+			String bio,
+			boolean bioHidden,
 			boolean suspended,
 			long reportCount
 	) {

@@ -16,6 +16,11 @@ public record PushTokenSaveRequest(
 
 		@Schema(description = "알림 문구 언어(기기 언어)", example = "KO")
 		@NotNull(message = "알림 언어를 보내 주세요.")
-		PushLanguage language
+		PushLanguage language,
+
+		@Schema(description = "앱 버전(선택). 새 종류 알림은 서버가 정한 버전 이상인 기기에만 보낸다", example = "1.5.0")
+		@Size(max = 20, message = "앱 버전은 20자 이하여야 합니다.")
+		@Pattern(regexp = "^\\d+(\\.\\d+){0,3}$", message = "앱 버전 형식이 아닙니다. 예: 1.5.0")
+		String appVersion
 ) {
 }
