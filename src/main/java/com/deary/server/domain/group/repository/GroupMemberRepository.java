@@ -1,6 +1,7 @@
 package com.deary.server.domain.group.repository;
 
 import com.deary.server.domain.group.entity.GroupMember;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -68,6 +69,17 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
 			group by m.group.id
 			""")
 	List<GroupMemberCount> countAllGroupMemberByGroupIdIn(@Param("groupIds") List<Long> groupIds);
+
+	/**
+	 * 그룹 새 기록 알림만 바꾼다. 엔티티를 저장하면 읽은 뒤 바뀐 역할(그룹장 승격)까지 옛 값으로 덮어쓸 수 있어 이 칸만 갱신한다.
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("""
+			update GroupMember m set m.diaryNotification = :diaryNotification, m.updatedAt = :now
+			where m.group.id = :groupId and m.user.id = :userId
+			""")
+	int updateGroupMemberDiaryNotification(@Param("groupId") Long groupId, @Param("userId") Long userId,
+			@Param("diaryNotification") boolean diaryNotification, @Param("now") Instant now);
 
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("delete from GroupMember m where m.group.id = :groupId")

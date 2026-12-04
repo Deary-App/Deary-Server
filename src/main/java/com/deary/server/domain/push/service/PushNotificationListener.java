@@ -287,9 +287,17 @@ public class PushNotificationListener {
 		}
 	}
 
+	/**
+	 * 푸시 문구에 넣을 닉네임. 조회에 실패해도 다른 수신자의 알림이 막히지 않도록 이름 없는 문구로 보낸다(null).
+	 */
 	private String nickname(Long userId) {
-		Profile profile = profileService.findAllProfileById(List.of(userId)).get(userId);
-		return profile == null ? null : profile.getNickname();
+		try {
+			Profile profile = profileService.findAllProfileById(List.of(userId)).get(userId);
+			return profile == null ? null : profile.getNickname();
+		} catch (RuntimeException exception) {
+			log.warn("푸시 닉네임 조회 실패 userId={} error={}", userId, exception.getClass().getSimpleName());
+			return null;
+		}
 	}
 
 	/**
