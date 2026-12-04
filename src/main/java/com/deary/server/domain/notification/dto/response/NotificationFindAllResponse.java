@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 
 public record NotificationFindAllResponse(
-		@Schema(description = "알림. 최신 먼저. 서로 차단한 사람이 일으킨 알림과 숨겨진 댓글의 알림은 빠진다")
+		@Schema(description = "알림. 최신 먼저. 서로 차단한 사람이 일으킨 알림과 숨겨진 댓글·쪽지의 알림은 빠진다. 쪽지 알림(MESSAGE)은 actor와의 쪽지를 연다")
 		List<NotificationItem> notifications,
 		@Schema(description = "다음 요청의 cursor. null이면 마지막")
 		Long nextCursor

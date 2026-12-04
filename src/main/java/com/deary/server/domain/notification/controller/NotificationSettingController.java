@@ -37,7 +37,7 @@ public class NotificationSettingController {
 
 	@Operation(summary = "알림 설정 변경",
 			description = "알림 종류별 푸시 수신 여부를 한 번에 저장한다. 꺼도 알림함에는 쌓이고 푸시만 보내지 않는다. "
-					+ "고마워요는 교정 설정을 따른다. 그룹 새 기록(groupDiary)은 전체 설정이고, 그룹마다 정한 설정(PUT /groups/{groupId}/notification-setting)도 켜져 있어야 푸시한다. 광고성 알림은 약관 동의(ADVERTISING)로 따로 관리한다.")
+					+ "고마워요는 교정 설정을 따른다. 쪽지(message)는 쪽지 도착 푸시다. 그룹 새 기록(groupDiary)은 전체 설정이고, 그룹마다 정한 설정(PUT /groups/{groupId}/notification-setting)도 켜져 있어야 푸시한다. 광고성 알림은 약관 동의(ADVERTISING)로 따로 관리한다.")
 	@ApiResponse(responseCode = "200", description = "변경 성공")
 	@ApiResponse(responseCode = "400", description = "설정 값 누락 (COMMON_INVALID_INPUT)",
 			content = @Content(schema = @Schema(implementation = ErrorDto.class)))

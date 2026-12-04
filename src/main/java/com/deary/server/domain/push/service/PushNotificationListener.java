@@ -7,6 +7,7 @@ import com.deary.server.domain.correction.event.CorrectionCompletedEvent;
 import com.deary.server.domain.correction.event.CorrectionReactionCreatedEvent;
 import com.deary.server.domain.diary.event.DiaryCreatedEvent;
 import com.deary.server.domain.group.service.GroupDiaryRecipient;
+import com.deary.server.domain.message.event.MessageSentEvent;
 import com.deary.server.domain.group.service.GroupService;
 import com.deary.server.domain.notification.entity.Notification;
 import com.deary.server.domain.notification.service.NotificationService;
@@ -29,8 +30,8 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * 교정 도착·고마워요·댓글·답글·그룹 새 기록·AI 교정 실패·AI 교정 안내를 받는 사람의 기기로 푸시 알림을 보낸다. 커밋된 뒤 따로 보내서 실패해도 원래 요청에는 영향이 없다.
- * 모든 알림을 먼저 알림함에 쌓고, 교정 도착·고마워요·댓글·답글은 받는 사람이 그 종류의 푸시를 켜 둔 경우에만 보낸다.
+ * 교정 도착·고마워요·댓글·답글·그룹 새 기록·쪽지·AI 교정 실패·AI 교정 안내를 받는 사람의 기기로 푸시 알림을 보낸다. 커밋된 뒤 따로 보내서 실패해도 원래 요청에는 영향이 없다.
+ * 모든 알림을 먼저 알림함에 쌓고, 교정 도착·고마워요·댓글·답글·쪽지는 받는 사람이 그 종류의 푸시를 켜 둔 경우에만 보낸다.
  * data.type과 diaryId로 앱이 알림을 눌렀을 때 열 화면을 정한다.
  */
 @Slf4j
@@ -46,6 +47,7 @@ public class PushNotificationListener {
 	private static final String TYPE_COMMENT = "COMMENT";
 	private static final String TYPE_COMMENT_REPLY = "COMMENT_REPLY";
 	private static final String TYPE_GROUP_DIARY = "GROUP_DIARY";
+	private static final String TYPE_MESSAGE = "MESSAGE";
 	private static final int EXPO_BATCH_SIZE = 100;
 
 	private final PushTokenService pushTokenService;
@@ -122,6 +124,19 @@ public class PushNotificationListener {
 			}
 		}
 		sendGroupDiary(event, pushTargets);
+	}
+
+	/**
+	 * 쪽지가 도착하면 받는 사람에게 알린다. 푸시에는 내용을 넣지 않고, 새 앱 버전 기기에만 보낸다.
+	 */
+	@Async
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void notifyMessageSent(MessageSentEvent event) {
+		if (!registerNotification(Notification.createMessage(event.recipientId(), event.senderId(), event.messageId()))) {
+			return;
+		}
+		sendNewType(event.recipientId(), nickname(event.senderId()), null, PushMessage.MESSAGE_RECEIVED,
+				Map.of("type", TYPE_MESSAGE, "senderId", event.senderId(), "messageId", event.messageId()));
 	}
 
 	@Async
