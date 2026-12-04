@@ -1,6 +1,7 @@
 package com.deary.server.domain.group.repository;
 
 import com.deary.server.domain.group.entity.GroupMember;
+import com.deary.server.domain.group.entity.GroupRole;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -80,6 +81,13 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
 			""")
 	int updateGroupMemberDiaryNotification(@Param("groupId") Long groupId, @Param("userId") Long userId,
 			@Param("diaryNotification") boolean diaryNotification, @Param("now") Instant now);
+
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("""
+			update GroupMember m set m.role = :role, m.updatedAt = :now
+			where m.id = :memberId
+			""")
+	int updateGroupMemberRole(@Param("memberId") Long memberId, @Param("role") GroupRole role, @Param("now") Instant now);
 
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("delete from GroupMember m where m.group.id = :groupId")
