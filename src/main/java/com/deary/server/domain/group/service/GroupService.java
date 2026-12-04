@@ -334,10 +334,7 @@ public class GroupService {
 					.filter(member -> !member.getUser().getId().equals(userId))
 					.findFirst()
 					.ifPresentOrElse(
-							member -> {
-								member.promoteToOwner();
-								groupMemberRepository.flush();
-							},
+							member -> groupMemberRepository.updateGroupMemberRole(member.getId(), GroupRole.OWNER, Instant.now()),
 							() -> groupRepository.findById(groupId).ifPresent(this::deleteGroup));
 		}
 	}
