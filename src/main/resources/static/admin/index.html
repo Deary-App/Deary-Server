@@ -31,6 +31,13 @@ button.ghost { border: none; background: none; padding: 6px 8px; color: var(--mu
 button:disabled { opacity: .5; }
 input, textarea { font: inherit; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
 textarea { min-height: 64px; resize: vertical; }
+select { font: inherit; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+input[type=checkbox] { width: auto; margin: 0 6px 0 0; }
+label.check { display: flex; align-items: center; font-size: 14px; margin: 8px 0; }
+.field { margin-bottom: 10px; }
+.field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.lang { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.lang input, .lang textarea { margin-top: 6px; }
 .tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; }
 .tabs button { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
 .tabs button.on { background: var(--accent-bg); color: var(--accent); border-color: transparent; }
@@ -75,7 +82,7 @@ section h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0
   ];
   const STATUS_LABEL = Object.fromEntries(STATUSES);
   const STATUS_BADGE = { PENDING: 'danger', AUTO_HIDDEN: 'danger', HIDDEN: 'warn', SUSPENDED: 'warn', DISMISSED: 'ok' };
-  const TARGET_LABEL = { DIARY: '일기', CORRECTION: '교정', USER: '사용자' };
+  const TARGET_LABEL = { DIARY: '일기', CORRECTION: '교정', USER: '사용자', GROUP: '그룹', COMMENT: '댓글', AI_PROFILE: '사용자 AI' };
   const REASON_LABEL = { SPAM: '스팸', ABUSE: '욕설·괴롭힘', SEXUAL: '성적 콘텐츠', PERSONAL_INFO: '개인정보 노출', OTHER: '기타' };
   const app = document.getElementById('app');
   let currentStatus = 'PENDING';
@@ -148,6 +155,7 @@ section h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0
     app.replaceChildren(
       el('header', {},
         el('h1', {}, 'Deary 신고함'),
+        el('button', { class: 'ghost', onclick: () => { location.hash = '#/push'; } }, '푸시'),
         el('button', { class: 'ghost', onclick: renderList, 'aria-label': '새로고침' }, '새로고침'),
         el('button', { class: 'ghost', onclick: () => { store.clear(); renderLogin(); } }, '나가기')),
       tabs, list);
@@ -230,7 +238,9 @@ section h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0
         buttons.forEach(button => { button.disabled = false; });
       }
     };
-    const hideLabel = report.targetType === 'USER' ? '프로필 사진 내리기' : '숨기기';
+    const hideLabel = report.targetType === 'USER' ? '프로필 사진 내리기'
+      : report.targetType === 'GROUP' ? '그룹 AI 초기화'
+      : report.targetType === 'AI_PROFILE' ? '사용자 AI 초기화' : '숨기기';
     const buttons = report.status === 'AUTO_HIDDEN'
       ? [
         el('button', { onclick: () => act('DISMISS', '문제없음으로 처리하고 다시 공개할까요?') }, '문제없음 (다시 공개)'),
@@ -267,8 +277,170 @@ section h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0
       el('div', { class: 'card' }, memo, errorBox, el('div', { class: 'actions' }, buttons)));
   }
 
+
+  const PUSH_LANGUAGES = [['KO', '한국어'], ['JA', '일본어'], ['EN', '영어']];
+  const PUSH_TARGET_LABEL = { ALL: '모두', USERS: '지정한 사용자', GROUP: '그룹 멤버' };
+  const PUSH_STATUS_LABEL = { SENDING: '보내는 중', SENT: '보냄', FAILED: '실패' };
+  const PUSH_STATUS_BADGE = { SENDING: 'warn', SENT: 'ok', FAILED: 'danger' };
+
+  function newRequestKey() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  }
+
+  function pushHeader(title) {
+    return el('header', {},
+      el('button', { class: 'ghost', onclick: () => { location.hash = ''; } }, '← 신고함'),
+      el('h1', {}, title));
+  }
+
+  function field(label, control) {
+    return el('label', { class: 'field' }, el('span', {}, label), control);
+  }
+
+  async function renderPush() {
+    let requestKey = newRequestKey();
+    let previewed = false;
+    const target = el('select', {}, Object.entries(PUSH_TARGET_LABEL).map(([value, label]) => el('option', { value }, label)));
+    const userIds = el('textarea', { placeholder: '사용자 ID (쉼표·공백·줄바꿈으로 구분)' });
+    const groupId = el('input', { type: 'number', min: '1', placeholder: '그룹 ID' });
+    const userIdsField = field('받을 사용자 ID', userIds);
+    const groupIdField = field('받을 그룹 ID', groupId);
+    const advertising = el('input', { type: 'checkbox' });
+    const link = el('input', { type: 'url', placeholder: 'https://… 또는 deary://… (비우면 앱만 열기)' });
+    const langs = PUSH_LANGUAGES.map(([code, label]) => {
+      const on = el('input', { type: 'checkbox' });
+      on.checked = code === 'KO';
+      const title = el('input', { placeholder: label + ' 제목', maxlength: '90' });
+      const body = el('textarea', { placeholder: label + ' 본문', maxlength: '400' });
+      const box = el('div', { class: 'lang' }, el('label', { class: 'check' }, on, label + ' 문구 보내기'), title, body);
+      const sync = () => { title.hidden = body.hidden = !on.checked; };
+      on.addEventListener('change', () => { sync(); invalidate(); });
+      sync();
+      return { code, on, title, body, box };
+    });
+    const previewBox = el('div');
+    const errorBox = el('p', { class: 'error' });
+    const previewButton = el('button', { type: 'button', onclick: () => preview() }, '미리보기');
+    const sendButton = el('button', { type: 'button', class: 'primary', disabled: true, onclick: () => send() }, '보내기');
+    const history = el('div', {}, el('p', { class: 'empty' }, '불러오는 중…'));
+
+    function invalidate() {
+      previewed = false;
+      sendButton.disabled = true;
+      previewBox.replaceChildren();
+    }
+    function syncTarget() {
+      userIdsField.hidden = target.value !== 'USERS';
+      groupIdField.hidden = target.value !== 'GROUP';
+    }
+    target.addEventListener('change', () => { syncTarget(); invalidate(); });
+    syncTarget();
+    [userIds, groupId, advertising, link, ...langs.flatMap(lang => [lang.title, lang.body])]
+      .forEach(input => input.addEventListener('input', invalidate));
+    advertising.addEventListener('change', invalidate);
+
+    function payload() {
+      const ids = userIds.value.split(/[\s,]+/).filter(Boolean).map(Number);
+      return {
+        requestKey,
+        targetType: target.value,
+        userIds: target.value === 'USERS' ? ids : null,
+        groupId: target.value === 'GROUP' && groupId.value ? Number(groupId.value) : null,
+        advertising: advertising.checked,
+        link: link.value.trim() || null,
+        messages: langs.filter(lang => lang.on.checked)
+          .map(lang => ({ language: lang.code, title: lang.title.value.trim(), body: lang.body.value.trim() }))
+      };
+    }
+
+    async function preview() {
+      errorBox.textContent = '';
+      previewButton.disabled = true;
+      try {
+        const data = await request('/push-notifications/preview', { method: 'POST', body: JSON.stringify(payload()) });
+        previewed = true;
+        sendButton.disabled = data.deviceCount === 0;
+        previewBox.replaceChildren(el('div', { class: 'card' },
+          el('section', {}, el('h2', {}, '받을 사람 ' + data.recipientCount + '명 · 기기 ' + data.deviceCount + '대')),
+          data.languages.map(item => el('div', { class: 'item' },
+            el('div', { class: 'sub' }, PUSH_LANGUAGES.find(([code]) => code === item.language)[1] + ' · 기기 ' + item.deviceCount + '대'),
+            el('div', { class: 'title' }, item.title),
+            el('div', { class: 'content' }, item.body))),
+          data.deviceCount === 0 && el('p', { class: 'sub' }, '받을 기기가 없어서 보낼 수 없어요.')));
+      } catch (error) {
+        if (error.message !== 'unauthorized') errorBox.textContent = error.message;
+      } finally {
+        previewButton.disabled = false;
+      }
+    }
+
+    async function send() {
+      if (!previewed) return;
+      if (!confirm('미리보기한 내용으로 보낼까요? 보낸 알림은 취소할 수 없어요.')) return;
+      errorBox.textContent = '';
+      sendButton.disabled = previewButton.disabled = true;
+      try {
+        await request('/push-notifications', { method: 'POST', body: JSON.stringify(payload()) });
+        requestKey = newRequestKey();
+        invalidate();
+        previewBox.replaceChildren(el('p', { class: 'sub' }, '접수했어요. 결과는 아래 발송 기록에서 확인해 주세요.'));
+        loadHistory();
+      } catch (error) {
+        if (error.message !== 'unauthorized') errorBox.textContent = error.message;
+        sendButton.disabled = false;
+      } finally {
+        previewButton.disabled = false;
+      }
+    }
+
+    async function loadHistory() {
+      try {
+        const data = await request('/push-notifications');
+        if (!data.notifications.length) {
+          history.replaceChildren(el('p', { class: 'empty' }, '보낸 알림이 없어요.'));
+          return;
+        }
+        history.replaceChildren(...data.notifications.map(item => el('div', { class: 'card' },
+          el('div', {},
+            el('span', { class: 'badge ' + PUSH_STATUS_BADGE[item.status] }, PUSH_STATUS_LABEL[item.status]),
+            item.advertising && el('span', { class: 'badge warn', style: 'margin-left:6px' }, '광고'),
+            el('span', { class: 'sub' }, ' #' + item.notificationId + ' · ' + formatTime(item.createdAt))),
+          item.messages.map(message => el('div', { class: 'item' },
+            el('div', { class: 'title' }, '[' + message.language + '] ' + message.title),
+            el('div', { class: 'content sub' }, message.body))),
+          el('dl', { class: 'kv' },
+            el('dt', {}, '받을 사람'), el('dd', {}, PUSH_TARGET_LABEL[item.targetType]
+              + (item.targetType === 'USERS' ? ' ' + item.targetUserIds.length + '명' : '')
+              + (item.targetType === 'GROUP' ? ' #' + item.targetGroupId : '')),
+            item.link && el('dt', {}, '링크'), item.link && el('dd', {}, item.link),
+            item.status !== 'SENDING' && el('dt', {}, '결과'),
+            item.status !== 'SENDING' && el('dd', {}, item.recipientCount + '명 · 기기 ' + item.deviceCount + '대 · 접수 ' + item.acceptedCount
+              + ' · 만료 ' + item.expiredCount + ' · 실패 ' + item.failedCount)))));
+      } catch (error) {
+        if (error.message !== 'unauthorized') history.replaceChildren(el('p', { class: 'error' }, error.message));
+      }
+    }
+
+    app.replaceChildren(
+      pushHeader('푸시 보내기'),
+      el('div', { class: 'card' },
+        field('받을 사람', target), userIdsField, groupIdField,
+        el('p', { class: 'sub' }, '정지된 사용자와 제외 목록의 사용자는 항상 빠져요.'),
+        el('label', { class: 'check' }, advertising, '광고성 알림 (동의한 사람에게만, 오전 8시~오후 9시)'),
+        field('눌렀을 때 열 링크 (선택)', link),
+        langs.map(lang => lang.box),
+        errorBox,
+        el('div', { class: 'actions' }, previewButton, sendButton)),
+      previewBox,
+      el('section', {}, el('h2', {}, '발송 기록')),
+      history);
+    loadHistory();
+  }
+
   function route() {
     if (!memoryKey) { renderLogin(); return; }
+    if (location.hash === '#/push') { renderPush(); return; }
     const match = location.hash.match(/^#\/reports\/(\d+)$/);
     if (match) renderDetail(match[1]);
     else renderList();

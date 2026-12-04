@@ -68,11 +68,11 @@ App Store 가이드라인 5.1.1(v)에 따라 탈퇴할 때 Sign in with Apple �
 ## 운영자 API와 정지
 
 - `/api/v1/admin/**`는 별도 `SecurityFilterChain`에서 앱 JWT 대신 `X-Admin-Key` 헤더로 인증한다. 값은 환경변수 `ADMIN_API_KEY`와 상수 시간 비교하고, 키가 비어 있으면 모든 요청을 401로 거절한다. 키는 코드·로그·문서에 남기지 않는다.
-- 운영자 페이지 `/admin/index.html`은 정적 파일이라 인증 없이 열리지만, 데이터는 모두 운영자 API로만 받는다. 키는 운영자 브라우저의 localStorage에만 저장한다.
+- 운영자 페이지 `/admin/index.html`(신고함, `#/push` 푸시 보내기)은 정적 파일이라 인증 없이 열리지만, 데이터는 모두 운영자 API로만 받는다. 키는 운영자 브라우저의 localStorage에만 저장한다.
 - 운영자가 정지한 사용자(`users.suspended_at`)의 인증 요청은 `SuspendedUserFilter`가 403 `USER_SUSPENDED`로 거절한다. 로그인·재발급 같은 공개 경로는 막지 않는다.
 
 ## 공개 경로
 
 - 인증 없이 열려 있는 경로는 `SecurityConfig`의 `permitAll` 목록이다. 로그인처럼 공개가 필요한 API를 추가하면 이 목록에 경로를 정확히 추가한다.
 - 로그인·재발급·로그아웃(`PUBLIC_AUTH_PATHS`)은 `Authorization` 헤더를 읽지 않는다. 만료되거나 세션이 끊긴 액세스 토큰이 헤더에 남아 있어도 401로 막히지 않고 재발급할 수 있게 하기 위해서다.
-- Swagger는 `bearerAuth` 보안 스킴이 설정돼 있어 Authorize 버튼에 액세스 토큰을 넣고 시험할 수 있다. `prod` 프로필에서는 Swagger가 꺼져 있다.
+- Swagger는 `bearerAuth` 보안 스킴이 설정돼 있어 Authorize 버튼에 액세스 토큰을 넣고 시험할 수 있다. `prod` 프로필에서는 기본으로 꺼져 있고 `SWAGGER_ENABLED=true`일 때만 켜진다. 켜면 로그인 없이 누구나 API 명세를 볼 수 있으므로 필요할 때만 켠다.

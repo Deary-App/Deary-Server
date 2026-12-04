@@ -18,9 +18,14 @@ public record CorrectionFindResponse(
 ) {
 
 	public record Corrector(
+			@Schema(description = "교정한 회원 ID. AI 교정이면 null")
 			Long userId,
+			@Schema(description = "교정한 회원 닉네임. AI 교정이면 AI 교정 시점의 AI 이름(그룹 AI 교정이면 그룹 AI). 보는 사람과 관계없이 같고, 운영자가 숨긴 AI 이름이면 Deary")
 			String nickname,
-			String profileImageUrl
+			@Schema(description = "프로필 사진 URL. AI 교정이면 AI 교정 시점의 AI 사진 URL(그룹 AI 교정이면 그룹 AI, 기본 사진이거나 운영자가 내린 사진이면 null)")
+			String profileImageUrl,
+			@Schema(description = "AI 교정인지. AI 교정에는 프로필 이동·신고·차단·고마워요가 없다")
+			boolean ai
 	) {
 	}
 

@@ -1,9 +1,13 @@
 package com.deary.server.domain.report.service;
 
+import com.deary.server.domain.comment.entity.DiaryComment;
+import com.deary.server.domain.comment.repository.DiaryCommentRepository;
 import com.deary.server.domain.correction.entity.Correction;
 import com.deary.server.domain.correction.repository.CorrectionRepository;
 import com.deary.server.domain.diary.entity.Diary;
 import com.deary.server.domain.diary.repository.DiaryRepository;
+import com.deary.server.domain.diary.service.DiaryVisibilityService;
+import com.deary.server.domain.group.service.GroupService;
 import com.deary.server.domain.profile.entity.Profile;
 import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.report.dto.request.ReportSaveRequest;
@@ -31,6 +35,9 @@ public class ReportService {
 
 	private final ReportRepository reportRepository;
 	private final DiaryRepository diaryRepository;
+	private final DiaryVisibilityService diaryVisibilityService;
+	private final GroupService groupService;
+	private final DiaryCommentRepository diaryCommentRepository;
 	private final CorrectionRepository correctionRepository;
 	private final UserService userService;
 	private final ProfileService profileService;
@@ -39,7 +46,7 @@ public class ReportService {
 	@Transactional
 	public ReportCreateResponse registerReport(Long userId, ReportSaveRequest request) {
 		User reporter = userService.findUser(userId);
-		User targetUser = findTargetUser(request.targetType(), request.targetId())
+		User targetUser = findTargetUser(userId, request.targetType(), request.targetId())
 				.orElseThrow(() -> new CustomException(ReportErrorCode.TARGET_NOT_FOUND));
 		if (targetUser.getId().equals(userId)) {
 			throw new CustomException(ReportErrorCode.SELF_REPORT);
@@ -66,12 +73,24 @@ public class ReportService {
 		return reportRepository.existsReportByReporterIdAndTargetTypeAndTargetId(userId, targetType, targetId);
 	}
 
-	private Optional<User> findTargetUser(ReportTargetType targetType, Long targetId) {
+	// 볼 수 없는 기록(나만 보기 등)은 신고할 수 없다.
+	private Optional<User> findTargetUser(Long reporterId, ReportTargetType targetType, Long targetId) {
 		return switch (targetType) {
-			case DIARY -> diaryRepository.findById(targetId).map(Diary::getUser);
+			case DIARY -> diaryRepository.findById(targetId)
+					.filter(diary -> diaryVisibilityService.isVisible(reporterId, diary))
+					.map(Diary::getUser);
 			case CORRECTION -> correctionRepository.findById(targetId).map(Correction::getCorrector);
+			// 멤버만 그룹을 신고할 수 있다.
+			case GROUP -> groupService.isMember(reporterId, targetId) ? groupService.findGroupOwner(targetId) : Optional.empty();
+			// 볼 수 있는 기록에서 내가 볼 수 있는 댓글만 신고할 수 있다.
+			case COMMENT -> diaryCommentRepository.findById(targetId)
+					.filter(comment -> comment.isVisibleTo(reporterId))
+					.filter(comment -> diaryVisibilityService.isVisible(reporterId, comment.getDiary()))
+					.map(DiaryComment::getUser);
 			case USER -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
 					.map(Profile::getUser);
+			// 내 AI는 자동 검수로만 신고함에 올라온다.
+			case AI_PROFILE -> Optional.empty();
 		};
 	}
 

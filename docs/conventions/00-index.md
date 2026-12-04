@@ -9,6 +9,9 @@
 | [api-response.md](api-response.md) | `BaseResponse`, `ErrorDto`, 예외 처리 | 응답·예외·오류 코드 변경 |
 | [auth.md](auth.md) | 로그인 흐름, JWT·리프레시 토큰, 인증 사용자 식별, 공개 경로 | 인증·보안 설정 변경 |
 | [correction.md](correction.md) | 교정 요청 상태, 선점·제출 규칙, 탈퇴 시 처리 | 교정 기능 변경 |
+| [group.md](group.md) | 그룹 구조, 그룹장·멤버 권한, 그룹 코드 입장, 그룹 공개·그룹 AI·그룹 신고, 탈퇴 시 그룹 정리 | 그룹 기능 변경 |
+| [like-comment.md](like-comment.md) | 기록 좋아요·댓글 권한, 멱등 처리, 차단·알림 | 좋아요·댓글 변경 |
+| [push.md](push.md) | 서비스 알림 종류, 운영자 푸시 발송·제외 목록, 광고성 알림 동의·시간 | 푸시 알림·운영자 푸시 변경 |
 | [storage.md](storage.md) | 사진 업로드 URL, 경로 소유권, 버킷, 보기 URL | 사진 업로드·조회·삭제 |
 | [logging.md](logging.md) | traceId 요청 추적, 로그 레벨, 기록 금지 정보 | 로그 추가·로그 형식 변경 |
 | [persistence.md](persistence.md) | Entity 작성 규칙, JPA, Flyway·PostgreSQL | DB 조회·테이블·컬럼 변경 |

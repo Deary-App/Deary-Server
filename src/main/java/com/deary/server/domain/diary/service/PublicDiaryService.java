@@ -1,6 +1,7 @@
 package com.deary.server.domain.diary.service;
 
 import com.deary.server.domain.block.service.BlockService;
+import com.deary.server.domain.comment.service.DiaryCommentService;
 import com.deary.server.domain.correction.dto.response.PublicCorrectionResponse;
 import com.deary.server.domain.correction.entity.CorrectionProgress;
 import com.deary.server.domain.correction.entity.CorrectionRequest;
@@ -9,6 +10,10 @@ import com.deary.server.domain.correction.service.CorrectionService;
 import com.deary.server.domain.diary.dto.response.DiaryAuthorResponse;
 import com.deary.server.domain.diary.dto.response.DiaryPhotoResponse;
 import com.deary.server.domain.diary.dto.response.PublicDiaryFindAllResponse;
+import com.deary.server.domain.group.exception.GroupErrorCode;
+import com.deary.server.domain.group.service.GroupService;
+import com.deary.server.domain.like.service.DiaryLikeService;
+import com.deary.server.domain.like.service.DiaryLikeSummary;
 import com.deary.server.domain.diary.dto.response.PublicDiaryFindResponse;
 import com.deary.server.domain.diary.entity.Diary;
 import com.deary.server.domain.diary.entity.DiaryPhoto;
@@ -45,6 +50,10 @@ public class PublicDiaryService {
 	private final ProfileService profileService;
 	private final CorrectionService correctionService;
 	private final BlockService blockService;
+	private final DiaryVisibilityService diaryVisibilityService;
+	private final GroupService groupService;
+	private final DiaryLikeService diaryLikeService;
+	private final DiaryCommentService diaryCommentService;
 	private final ReportService reportService;
 	private final SupabaseStorageClient storageClient;
 	private final StorageProperties storageProperties;
@@ -52,7 +61,19 @@ public class PublicDiaryService {
 	@Transactional(readOnly = true)
 	public PublicDiaryFindAllResponse findAllPublicDiary(Long userId, Language language, Long cursor, int size) {
 		List<Diary> diaries = diaryRepository.findAllPublicDiary(userId, language, cursor, Limit.of(size + 1));
-		return toPage(diaries, size);
+		return toPage(userId, diaries, size);
+	}
+
+	/**
+	 * 그룹 탭. 멤버만 볼 수 있고, 멤버가 아니면 그룹이 없는 것과 같이 응답한다.
+	 */
+	@Transactional(readOnly = true)
+	public PublicDiaryFindAllResponse findAllGroupDiary(Long userId, Long groupId, Long cursor, int size) {
+		if (!groupService.isMember(userId, groupId)) {
+			throw new CustomException(GroupErrorCode.GROUP_NOT_FOUND);
+		}
+		List<Diary> diaries = diaryRepository.findAllGroupDiary(userId, groupId, cursor, Limit.of(size + 1));
+		return toPage(userId, diaries, size);
 	}
 
 	@Transactional(readOnly = true)
@@ -62,7 +83,7 @@ public class PublicDiaryService {
 			throw new CustomException(ProfileErrorCode.PROFILE_NOT_FOUND);
 		}
 		List<Diary> diaries = diaryRepository.findAllPublicDiaryByUserId(userId, authorId, cursor, Limit.of(size + 1));
-		return toPage(diaries, size);
+		return toPage(userId, diaries, size);
 	}
 
 	@Transactional(readOnly = true)
@@ -70,7 +91,7 @@ public class PublicDiaryService {
 		Diary diary = diaryRepository.findById(diaryId)
 				.orElseThrow(() -> new CustomException(DiaryErrorCode.DIARY_NOT_FOUND));
 		Long authorId = diary.getUser().getId();
-		if (!diary.isVisibleTo(userId)
+		if (!diaryVisibilityService.isVisible(userId, diary)
 				|| blockService.isBlockedBetween(userId, authorId)
 				|| reportService.hasReported(userId, ReportTargetType.DIARY, diaryId)) {
 			throw new CustomException(DiaryErrorCode.DIARY_NOT_FOUND);
@@ -83,6 +104,7 @@ public class PublicDiaryService {
 		Instant now = Instant.now();
 		Optional<CorrectionRequest> request = correctionRequestRepository.findCorrectionRequestByDiaryId(diaryId);
 		boolean mine = diary.isWrittenBy(userId);
+		DiaryLikeSummary like = diaryLikeService.findDiaryLikeSummary(userId, diaryId);
 		return new PublicDiaryFindResponse(
 				diary.getId(),
 				diary.getDiaryDate(),
@@ -97,11 +119,14 @@ public class PublicDiaryService {
 				!mine && correctionService.hasCorrected(userId, diaryId),
 				correctionService.findPublicCorrection(userId, diaryId, mine)
 						.filter(correction -> isVisibleCorrection(userId, correction))
-						.orElse(null)
+						.orElse(null),
+				like.likeCount(),
+				like.likedByMe(),
+				diaryCommentService.countDiaryComment(diaryId)
 		);
 	}
 
-	private PublicDiaryFindAllResponse toPage(List<Diary> fetched, int size) {
+	private PublicDiaryFindAllResponse toPage(Long userId, List<Diary> fetched, int size) {
 		boolean hasNext = fetched.size() > size;
 		List<Diary> diaries = hasNext ? fetched.subList(0, size) : fetched;
 		if (diaries.isEmpty()) {
@@ -117,6 +142,8 @@ public class PublicDiaryService {
 				.stream()
 				.collect(Collectors.toMap(request -> request.getDiary().getId(), Function.identity()));
 		Map<String, String> urls = signedUrls(List.copyOf(firstPhotoPaths.values()));
+		Map<Long, DiaryLikeSummary> likes = diaryLikeService.findAllDiaryLikeSummary(userId, diaryIds);
+		Map<Long, Long> commentCounts = diaryCommentService.countAllDiaryComment(diaryIds);
 		Instant now = Instant.now();
 		List<PublicDiaryFindAllResponse.PublicDiaryCard> cards = diaries.stream()
 				.map(diary -> new PublicDiaryFindAllResponse.PublicDiaryCard(
@@ -128,13 +155,17 @@ public class PublicDiaryService {
 						toAuthor(profiles.get(diary.getUser().getId())),
 						requests.containsKey(diary.getId())
 								? requests.get(diary.getId()).progressAt(now)
-								: CorrectionProgress.WAITING))
+								: CorrectionProgress.WAITING,
+						likes.getOrDefault(diary.getId(), DiaryLikeSummary.NONE).likeCount(),
+						likes.getOrDefault(diary.getId(), DiaryLikeSummary.NONE).likedByMe(),
+						commentCounts.getOrDefault(diary.getId(), 0L)))
 				.toList();
 		return new PublicDiaryFindAllResponse(cards, hasNext ? diaries.getLast().getId() : null);
 	}
 
 	private boolean isVisibleCorrection(Long userId, PublicCorrectionResponse correction) {
-		return !blockService.isBlockedBetween(userId, correction.corrector().userId())
+		Long correctorId = correction.corrector().userId();
+		return (correctorId == null || !blockService.isBlockedBetween(userId, correctorId))
 				&& !reportService.hasReported(userId, ReportTargetType.CORRECTION, correction.correctionId());
 	}
 

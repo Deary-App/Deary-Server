@@ -59,7 +59,8 @@ storage:
     service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
     profile-bucket: ${SUPABASE_PROFILE_BUCKET:avatars}
     diary-bucket: ${SUPABASE_DIARY_BUCKET:diary-images}
-    download-url-expiration: ${SUPABASE_DOWNLOAD_URL_EXPIRATION:1h}
+    download-url-expiration: ${SUPABASE_DOWNLOAD_URL_EXPIRATION:24h}
+    download-url-reuse: ${SUPABASE_DOWNLOAD_URL_REUSE:12h}
 
 correction:
   claim-duration: ${CORRECTION_CLAIM_DURATION:30m}
@@ -82,6 +83,43 @@ moderation:
     # 선정성 점수(0~1)가 이 값 이상이면 OpenAI가 걸지 않았어도 숨긴다. 낮출수록 엄격하다.
     # 기본 0.7은 노골적인 성적 콘텐츠만 잡고, 수영복처럼 약간 노출된 사진은 통과시키는 수준이다
     sexual-score-threshold: ${MODERATION_SEXUAL_THRESHOLD:0.7}
+
+ai:
+  correction:
+    # AI 교정 모델 공급자: ANTHROPIC, OPENAI, GEMINI. 공급자나 키가 비어 있으면 AI 교정을 하지 않는다
+    provider: ${AI_CORRECTION_PROVIDER:}
+    api-key: ${AI_CORRECTION_API_KEY:}
+    # 비우면 공급자 기본 모델(ANTHROPIC claude-opus-5-5, OPENAI gpt-6-luna, GEMINI gemini-2.5-flash)
+    model: ${AI_CORRECTION_MODEL:}
+    # 비우면 공급자 기본 API 주소
+    base-url: ${AI_CORRECTION_BASE_URL:}
+    max-attempts: ${AI_CORRECTION_MAX_ATTEMPTS:3}
+    retry-delay: ${AI_CORRECTION_RETRY_DELAY:1m}
+    processing-timeout: ${AI_CORRECTION_PROCESSING_TIMEOUT:3m}
+    batch-size: ${AI_CORRECTION_BATCH_SIZE:10}
+    # 사람마다 하루에 받을 수 있는 AI 교정 수(나만 보기 자동 교정 + AI에게 바로 받기 + 예약 교정)
+    # 다시 시도까지 한 번으로 세고, 실패해도 센다. 공급자가 한 번도 응답하지 않은 API 오류만 세지 않는다
+    daily-limit: ${AI_CORRECTION_DAILY_LIMIT:3}
+    # 서비스 전체에서 하루에 공급자를 부르는 최대 횟수. 넘으면 그날은 AI 교정을 하지 않는다
+    service-daily-call-limit: ${AI_CORRECTION_SERVICE_DAILY_CALL_LIMIT:1000}
+    # AI 교정 한 번의 최대 출력 토큰
+    max-output-tokens: ${AI_CORRECTION_MAX_OUTPUT_TOKENS:4000}
+
+group:
+  # 초대 링크 앞부분. 그룹 코드를 붙여 공유 링크를 만든다
+  # 서버가 /g/{코드} 초대 안내 페이지와 iOS 앱 연결 파일을 내려준다
+  invite-url-base: ${GROUP_INVITE_URL_BASE:https://deary-server.onpod.ai/g/}
+  max-groups-per-user: 10
+  max-members-per-group: 30
+  # 틀린 그룹 코드를 invite-attempt-window 동안 invite-attempt-limit번까지 넣을 수 있다
+  invite-attempt-limit: 10
+  invite-attempt-window: 10m
+  # 초대 링크를 열 iOS 앱(Apple Team ID.번들 ID). 클라 app.json의 appleTeamId·bundleIdentifier와 같아야 한다
+  ios-app-id: KSQ52X9SG6.com.deary.mvp.dev
+  # 클라 app.json의 scheme
+  app-scheme: deary-dev
+  # 클라 eas.json의 ascAppId
+  app-store-id: "6834042680"
 
 push:
   expo:

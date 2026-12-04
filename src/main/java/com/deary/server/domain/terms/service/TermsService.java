@@ -5,6 +5,7 @@ import com.deary.server.domain.terms.dto.response.ConsentFindAllResponse;
 import com.deary.server.domain.terms.dto.response.TermsFindAllResponse;
 import com.deary.server.domain.terms.dto.response.TermsFindResponse;
 import com.deary.server.domain.terms.entity.Terms;
+import com.deary.server.domain.terms.entity.TermsType;
 import com.deary.server.domain.terms.entity.UserConsent;
 import com.deary.server.domain.terms.exception.TermsErrorCode;
 import com.deary.server.domain.terms.repository.TermsRepository;
@@ -84,6 +85,42 @@ public class TermsService {
 	@Transactional(readOnly = true)
 	public boolean hasAgreedRequiredTerms(Long userId) {
 		return findAllConsent(userId).requiredTermsAgreed();
+	}
+
+	/**
+	 * 해당 종류의 현재 약관에 대한 내 최신 동의가 '동의'인지 확인한다. 동의 기록이 없으면 동의하지 않은 것으로 본다.
+	 */
+	@Transactional(readOnly = true)
+	public boolean hasAgreedCurrentTerms(Long userId, TermsType type) {
+		Terms terms = findCurrentTerms(type);
+		return userConsentRepository.findLatestUserConsent(userId, terms.getId())
+				.map(UserConsent::isAgreed)
+				.orElse(false);
+	}
+
+	/**
+	 * 해당 종류의 현재 약관에 최신 동의가 '동의'인 사용자 ID. 광고성 푸시처럼 동의한 사람에게만 보낼 때 쓴다.
+	 */
+	@Transactional(readOnly = true)
+	public Set<Long> findAllAgreedUserId(TermsType type) {
+		return new HashSet<>(userConsentRepository.findAllAgreedUserIdByTermsId(findCurrentTerms(type).getId()));
+	}
+
+	/**
+	 * 해당 종류의 현재 약관에 대한 동의·철회를 이력으로 한 줄 저장한다. 필수 약관은 철회할 수 없다.
+	 */
+	@Transactional
+	public void registerConsent(Long userId, TermsType type, boolean agreed) {
+		Terms terms = findCurrentTerms(type);
+		if (terms.isRequired() && !agreed) {
+			throw new CustomException(TermsErrorCode.REQUIRED_TERMS_NOT_AGREED);
+		}
+		userConsentRepository.save(UserConsent.create(agreed, userService.findUser(userId), terms));
+	}
+
+	private Terms findCurrentTerms(TermsType type) {
+		return termsRepository.findCurrentTermsByType(type)
+				.orElseThrow(() -> new CustomException(TermsErrorCode.TERMS_NOT_FOUND));
 	}
 
 	private Map<Long, Terms> currentTermsById() {

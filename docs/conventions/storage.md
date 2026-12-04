@@ -6,19 +6,20 @@
 
 1. 앱이 업로드 URL 발급 API를 호출하면 서버가 저장 경로를 정하고 Supabase Storage의 서명된 업로드 URL을 받아 `path`, `uploadUrl`로 돌려준다.
 2. 앱은 `uploadUrl`로 파일을 직접 올린다(`PUT`, 파일 본문, `Content-Type` 지정). 파일은 서버를 거치지 않는다.
-3. 앱이 저장 API(프로필 저장 등)에 `path`를 보내면 서버는 그 경로가 요청한 사용자 것인지 확인한 뒤 저장한다.
+3. 앱이 저장 API(프로필 저장 등)에 `path`를 보내면 서버는 그 경로가 요청한 사용자 것인지 확인한 뒤 저장한다. 그룹 AI 사진은 그룹장만 업로드 URL을 받고(`POST /uploads/groups/{groupId}/ai-image`), 저장할 때 그 그룹 폴더 경로이거나 이미 저장된 경로인지 확인한다.
 4. 조회 응답에는 보기용 URL을 함께 내려준다.
 
 ## 경로와 버킷
 
 | 용도 | 버킷 (환경변수) | 경로 | 보기 URL |
 | --- | --- | --- | --- |
-| 프로필 사진 | `SUPABASE_PROFILE_BUCKET` (기본 `avatars`, 공개 버킷) | `profiles/{userId}/{UUID}` | 공개 URL |
-| 일기 사진 | `SUPABASE_DIARY_BUCKET` (기본 `diary-images`, 비공개 버킷) | `diaries/{userId}/{UUID}` | 서명된 URL (`SUPABASE_DOWNLOAD_URL_EXPIRATION`, 기본 1시간). 여러 장은 한 번의 요청으로 서명한다 |
+| 프로필 사진·내 AI 사진 | `SUPABASE_PROFILE_BUCKET` (기본 `avatars`, 공개 버킷) | `profiles/{userId}/{UUID}` | 공개 URL |
+| 그룹 AI 사진 | `SUPABASE_PROFILE_BUCKET` | `groups/{groupId}/{UUID}` | 공개 URL |
+| 일기 사진 | `SUPABASE_DIARY_BUCKET` (기본 `diary-images`, 비공개 버킷) | `diaries/{userId}/{UUID}` | 서명된 URL (`SUPABASE_DOWNLOAD_URL_EXPIRATION`, 기본 24시간). 여러 장은 한 번의 요청으로 서명한다. 같은 사진에는 `SUPABASE_DOWNLOAD_URL_REUSE`(기본 12시간) 동안 서버 메모리에 보관한 같은 URL을 돌려줘 앱 이미지 캐시와 CDN이 재사용하게 한다 |
 
 - 경로는 서버가 만들고, 클라이언트가 보낸 경로는 `StoragePathPolicy`로 소유자 폴더와 형식을 확인한다. 다른 사용자 폴더나 `..`가 들어간 경로는 거절한다.
 - 파일 크기·형식 제한은 Supabase 버킷 설정(허용 MIME, 최대 크기)으로 건다.
-- 일기를 삭제하면 그 일기의 사진 파일을 삭제하고, 회원탈퇴 시 사용자 폴더(`profiles/`, `diaries/`)의 파일을 삭제한다. 삭제 실패는 로그만 남기고 탈퇴는 계속 진행한다.
+- 일기를 삭제하면 그 일기의 사진 파일을 삭제하고, 회원탈퇴 시 사용자 폴더(`profiles/`, `diaries/`)의 파일을 삭제한다. 그룹 폴더(`groups/`)는 그룹장이 탈퇴하거나 그룹이 삭제돼도 과거 그룹 AI 교정이 쓰므로 지우지 않는다. 삭제 실패는 로그만 남기고 탈퇴는 계속 진행한다.
 
 ## 설정과 보안
 

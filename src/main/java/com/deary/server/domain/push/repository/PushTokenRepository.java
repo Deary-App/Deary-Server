@@ -18,6 +18,27 @@ public interface PushTokenRepository extends JpaRepository<PushToken, Long> {
 
 	List<PushToken> findAllPushTokenByUserId(Long userId);
 
+	/**
+	 * 정지되지 않은 사용자의 해당 언어 토큰. 운영자 푸시를 모두에게 보낼 때 쓴다.
+	 */
+	@Query("""
+			select p from PushToken p
+			where p.user.suspendedAt is null and p.language in :languages
+			order by p.id
+			""")
+	List<PushToken> findAllActivePushTokenByLanguageIn(@Param("languages") Collection<PushLanguage> languages);
+
+	/**
+	 * 지정한 사용자 중 정지되지 않은 사용자의 해당 언어 토큰.
+	 */
+	@Query("""
+			select p from PushToken p
+			where p.user.id in :userIds and p.user.suspendedAt is null and p.language in :languages
+			order by p.id
+			""")
+	List<PushToken> findAllActivePushTokenByUserIdInAndLanguageIn(@Param("userIds") Collection<Long> userIds,
+			@Param("languages") Collection<PushLanguage> languages);
+
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("delete from PushToken p where p.token = :token and p.user.id = :userId")
 	int deletePushTokenByTokenAndUserId(@Param("token") String token, @Param("userId") Long userId);

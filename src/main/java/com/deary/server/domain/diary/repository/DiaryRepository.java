@@ -20,6 +20,7 @@ public interface DiaryRepository extends JpaRepository<Diary, Long> {
 			select d from Diary d
 			where (:language is null or d.language = :language)
 			and (:cursor is null or d.id < :cursor)
+			and d.isPublic = true
 			and d.hiddenAt is null
 			and d.user.suspendedAt is null
 			and not exists (
@@ -43,9 +44,45 @@ public interface DiaryRepository extends JpaRepository<Diary, Long> {
 
 	@Query("""
 			select d from Diary d
+			join d.diaryGroups dg
+			where dg.group.id = :groupId and (:userId is null or d.user.id = :userId)
+			""")
+	List<Diary> findAllDiaryByGroupId(@Param("groupId") Long groupId, @Param("userId") Long userId);
+
+	/**
+	 * 그룹 탭: 그 그룹에 공개한 기록을 최신순으로(언어 필터 없음). 멤버인지는 호출하는 쪽에서 확인한다.
+	 */
+	@Query("""
+			select d from Diary d
+			join d.diaryGroups dg
+			where dg.group.id = :groupId
+			and (:cursor is null or d.id < :cursor)
+			and d.hiddenAt is null
+			and d.user.suspendedAt is null
+			and not exists (
+				select b.id from UserBlock b
+				where b.blocker.id = :viewerId and b.blocked.id = d.user.id
+			)
+			and not exists (
+				select b.id from UserBlock b
+				where b.blocker.id = d.user.id and b.blocked.id = :viewerId
+			)
+			and not exists (
+				select r.id from Report r
+				where r.reporter.id = :viewerId
+				and r.targetType = com.deary.server.domain.report.entity.ReportTargetType.DIARY
+				and r.targetId = d.id
+			)
+			order by d.id desc
+			""")
+	List<Diary> findAllGroupDiary(@Param("viewerId") Long viewerId, @Param("groupId") Long groupId,
+			@Param("cursor") Long cursor, Limit limit);
+
+	@Query("""
+			select d from Diary d
 			where d.user.id = :userId
 			and (:cursor is null or d.id < :cursor)
-			and (d.user.id = :viewerId or (d.hiddenAt is null and d.user.suspendedAt is null))
+			and (d.user.id = :viewerId or (d.isPublic = true and d.hiddenAt is null and d.user.suspendedAt is null))
 			and not exists (
 				select r.id from Report r
 				where r.reporter.id = :viewerId
