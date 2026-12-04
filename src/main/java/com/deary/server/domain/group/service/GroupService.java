@@ -196,8 +196,9 @@ public class GroupService {
 	 */
 	@Transactional
 	public GroupFindResponse modifyGroupNotification(Long userId, Long groupId, GroupNotificationModifyRequest request) {
+		findMembership(userId, groupId);
+		groupMemberRepository.updateGroupMemberDiaryNotification(groupId, userId, request.diaryNotification(), Instant.now());
 		GroupMember membership = findMembership(userId, groupId);
-		membership.modifyDiaryNotification(request.diaryNotification());
 		return toResponse(membership.getGroup(), membership, groupMemberRepository.countGroupMemberByGroupId(groupId));
 	}
 
