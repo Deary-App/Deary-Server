@@ -1,5 +1,6 @@
 package com.deary.server.domain.push.service;
 
+import java.math.BigInteger;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -17,27 +18,28 @@ public record PushProperties(
 		if (newTypeMinAppVersion == null || newTypeMinAppVersion.isBlank() || appVersion == null || appVersion.isBlank()) {
 			return false;
 		}
-		int[] version = parse(appVersion);
-		int[] min = parse(newTypeMinAppVersion);
+		BigInteger[] version = parse(appVersion);
+		BigInteger[] min = parse(newTypeMinAppVersion);
 		for (int i = 0; i < Math.max(version.length, min.length); i++) {
-			int left = i < version.length ? version[i] : 0;
-			int right = i < min.length ? min[i] : 0;
-			if (left != right) {
-				return left > right;
+			BigInteger left = i < version.length ? version[i] : BigInteger.ZERO;
+			BigInteger right = i < min.length ? min[i] : BigInteger.ZERO;
+			int compared = left.compareTo(right);
+			if (compared != 0) {
+				return compared > 0;
 			}
 		}
 		return true;
 	}
 
 	/**
-	 * "1.5.0"처럼 점으로 나눈 숫자. 각 자리 앞쪽 숫자만 읽고 숫자가 없으면 0으로 본다.
+	 * "1.5.0"처럼 점으로 나눈 숫자. 각 자리 앞쪽 숫자만 자르지 않고 읽고, 숫자가 없으면 0으로 본다.
 	 */
-	private static int[] parse(String version) {
+	private static BigInteger[] parse(String version) {
 		String[] parts = version.strip().split("\\.");
-		int[] numbers = new int[parts.length];
+		BigInteger[] numbers = new BigInteger[parts.length];
 		for (int i = 0; i < parts.length; i++) {
 			String digits = parts[i].replaceFirst("^(\\d*).*$", "$1");
-			numbers[i] = digits.isEmpty() ? 0 : Integer.parseInt(digits.substring(0, Math.min(digits.length(), 9)));
+			numbers[i] = digits.isEmpty() ? BigInteger.ZERO : new BigInteger(digits);
 		}
 		return numbers;
 	}
