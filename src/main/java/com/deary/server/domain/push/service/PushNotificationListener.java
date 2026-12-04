@@ -65,7 +65,7 @@ public class PushNotificationListener {
 			return;
 		}
 		String name = event.isAi() ? event.aiName() : nickname(event.correctorId());
-		send(event.authorId(), name, PushMessage.CORRECTION_COMPLETED,
+		send(event.authorId(), name, null, PushMessage.CORRECTION_COMPLETED,
 				Map.of("type", TYPE_CORRECTION, "diaryId", event.diaryId()));
 	}
 
@@ -80,7 +80,7 @@ public class PushNotificationListener {
 		boolean notifyReply = parentAuthorId != null && !parentAuthorId.equals(event.commenterId());
 		if (notifyReply && registerNotification(Notification.createCommentReply(
 				parentAuthorId, event.commenterId(), event.diaryId(), event.commentId()))) {
-			sendNewType(parentAuthorId, nickname(event.commenterId()), PushMessage.COMMENT_REPLIED,
+			sendNewType(parentAuthorId, nickname(event.commenterId()), event.content(), PushMessage.COMMENT_REPLIED,
 					Map.of("type", TYPE_COMMENT_REPLY, "diaryId", event.diaryId(), "commentId", event.commentId(),
 							"parentCommentId", event.parentCommentId()));
 		}
@@ -92,13 +92,13 @@ public class PushNotificationListener {
 				event.diaryAuthorId(), event.commenterId(), event.diaryId(), event.commentId()))) {
 			return;
 		}
-		send(event.diaryAuthorId(), nickname(event.commenterId()), PushMessage.COMMENT_CREATED,
+		send(event.diaryAuthorId(), nickname(event.commenterId()), event.content(), PushMessage.COMMENT_CREATED,
 				Map.of("type", TYPE_COMMENT, "diaryId", event.diaryId(), "commentId", event.commentId()));
 	}
 
 	/**
 	 * 그룹에 공개한 기록이 새로 올라오면 그 그룹들의 멤버에게 알린다(작성자·서로 차단한 사람·정지된 사람 제외, 사람당 1건).
-	 * 모두 알림함에 쌓고, 푸시는 그 그룹 알림을 켜 둔 사람의 새 앱 버전 기기에만 100건씩 나눠 보낸다. 자동 검수 결과와 상관없이 바로 보낸다.
+	 * 모두 알림함에 쌓고, 푸시는 알림 설정의 그룹 새 기록 전체 설정과 그 그룹 알림을 모두 켜 둔 사람의 새 앱 버전 기기에만 100건씩 나눠 보낸다. 자동 검수 결과와 상관없이 바로 보낸다.
 	 */
 	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -128,7 +128,7 @@ public class PushNotificationListener {
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void notifyAiNudge(AiNudgeEvent event) {
 		registerNotification(Notification.createAiNudge(event.userId(), event.diaryId()));
-		send(event.userId(), null, PushMessage.AI_NUDGE,
+		send(event.userId(), null, null, PushMessage.AI_NUDGE,
 				Map.of("type", TYPE_AI_NUDGE, "diaryId", event.diaryId()));
 	}
 
@@ -136,7 +136,7 @@ public class PushNotificationListener {
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	public void notifyAiCorrectionFailed(AiCorrectionFailedEvent event) {
 		registerNotification(Notification.createAiCorrectionFailed(event.authorId(), event.diaryId()));
-		send(event.authorId(), null, PushMessage.AI_CORRECTION_FAILED,
+		send(event.authorId(), null, null, PushMessage.AI_CORRECTION_FAILED,
 				Map.of("type", TYPE_AI_CORRECTION_FAILED, "diaryId", event.diaryId()));
 	}
 
@@ -147,7 +147,7 @@ public class PushNotificationListener {
 				event.correctorId(), event.senderId(), event.diaryId()))) {
 			return;
 		}
-		send(event.correctorId(), nickname(event.senderId()), PushMessage.CORRECTION_THANKED,
+		send(event.correctorId(), nickname(event.senderId()), null, PushMessage.CORRECTION_THANKED,
 				Map.of("type", TYPE_CORRECTION_REACTION, "diaryId", event.diaryId()));
 	}
 
@@ -171,18 +171,19 @@ public class PushNotificationListener {
 		}
 	}
 
-	private void send(Long recipientId, String name, PushMessage message, Map<String, Object> data) {
-		send(recipientId, name, message, data, false);
+	private void send(Long recipientId, String name, String content, PushMessage message, Map<String, Object> data) {
+		send(recipientId, name, content, message, data, false);
 	}
 
 	/**
 	 * 옛 앱이 모르는 새 종류 푸시. 기준 앱 버전(push.new-type-min-app-version) 이상인 기기에만 보낸다.
 	 */
-	private void sendNewType(Long recipientId, String name, PushMessage message, Map<String, Object> data) {
-		send(recipientId, name, message, data, true);
+	private void sendNewType(Long recipientId, String name, String content, PushMessage message, Map<String, Object> data) {
+		send(recipientId, name, content, message, data, true);
 	}
 
-	private void send(Long recipientId, String name, PushMessage message, Map<String, Object> data, boolean newType) {
+	private void send(Long recipientId, String name, String content, PushMessage message, Map<String, Object> data,
+			boolean newType) {
 		if (!expoPushClient.enabled()) {
 			return;
 		}
@@ -196,8 +197,8 @@ public class PushNotificationListener {
 			List<ExpoPushMessage> messages = tokens.stream()
 					.map(token -> new ExpoPushMessage(
 							token.getToken(),
-							message.title(token.getLanguage()),
-							message.body(token.getLanguage(), name),
+							message.title(token.getLanguage(), name, null),
+							message.body(token.getLanguage(), name, null, content),
 							data,
 							"default"))
 					.toList();
@@ -223,8 +224,8 @@ public class PushNotificationListener {
 						GroupDiaryRecipient recipient = pushTargets.get(token.getUser().getId());
 						return new ExpoPushMessage(
 								token.getToken(),
-								PushMessage.GROUP_DIARY_CREATED.title(token.getLanguage()),
-								PushMessage.GROUP_DIARY_CREATED.body(token.getLanguage(), name, recipient.groupName()),
+								PushMessage.GROUP_DIARY_CREATED.title(token.getLanguage(), name, recipient.groupName()),
+								PushMessage.GROUP_DIARY_CREATED.body(token.getLanguage(), name, recipient.groupName(), null),
 								Map.of("type", TYPE_GROUP_DIARY, "diaryId", event.diaryId(), "groupId", recipient.groupId()),
 								"default");
 					})

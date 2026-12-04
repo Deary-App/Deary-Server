@@ -87,7 +87,7 @@ public class DiaryCommentService {
 				: DiaryComment.createReply(parent, user, content));
 		diaryCommentRepository.flush();
 		eventPublisher.publishEvent(new DiaryCommentCreatedEvent(comment.getId(), diaryId, diary.getUser().getId(), userId,
-				parent == null ? null : parent.getId(), parent == null ? null : parent.getUser().getId()));
+				parent == null ? null : parent.getId(), parent == null ? null : parent.getUser().getId(), content));
 		return toComment(userId, diary, comment, profileService.findAllProfileById(List.of(userId)), List.of());
 	}
 

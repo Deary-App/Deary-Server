@@ -5,6 +5,7 @@ package com.deary.server.domain.comment.event;
  *
  * @param parentCommentId 답글이면 원댓글 ID, 원댓글이면 null
  * @param parentAuthorId 답글이면 원댓글 작성자 ID, 원댓글이면 null
+ * @param content 댓글 내용. 댓글·답글 푸시 본문에 쓴다
  */
 public record DiaryCommentCreatedEvent(
 		Long commentId,
@@ -12,6 +13,7 @@ public record DiaryCommentCreatedEvent(
 		Long diaryAuthorId,
 		Long commenterId,
 		Long parentCommentId,
-		Long parentAuthorId
+		Long parentAuthorId,
+		String content
 ) {
 }
