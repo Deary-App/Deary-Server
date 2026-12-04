@@ -64,10 +64,6 @@ public class GroupMember extends BaseTimeEntity {
 		return role == GroupRole.OWNER;
 	}
 
-	public void modifyDiaryNotification(boolean diaryNotification) {
-		this.diaryNotification = diaryNotification;
-	}
-
 	public void promoteToOwner() {
 		this.role = GroupRole.OWNER;
 	}
