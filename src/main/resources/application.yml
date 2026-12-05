@@ -72,6 +72,12 @@ moderation:
     # 선정성 점수(0~1)가 이 값 이상이면 OpenAI가 걸지 않았어도 숨긴다. 낮출수록 엄격하다.
     # 기본 0.7은 노골적인 성적 콘텐츠만 잡고, 수영복처럼 약간 노출된 사진은 통과시키는 수준이다
     sexual-score-threshold: ${MODERATION_SEXUAL_THRESHOLD:0.7}
+  review:
+    # 위 검수에 걸린 글을 AI가 서비스 기준(허용·숨길 표현)으로 한 번 더 판단해, 숨길 때만 숨기거나 신고함에 올린다.
+    # 공급자·키는 AI 교정 설정(ai.correction)을 쓰고, 꺼져 있거나 AI 설정이 없거나 실패하면 걸린 대로 처리한다. 사진은 재판단하지 않는다
+    enabled: ${MODERATION_REVIEW_ENABLED:true}
+    # 비우면 AI 교정 모델을 쓴다
+    model: ${MODERATION_REVIEW_MODEL:}
 
 ai:
   correction:
@@ -114,6 +120,8 @@ push:
   expo:
     enabled: ${PUSH_ENABLED:true}
     access-token: ${EXPO_ACCESS_TOKEN:}
+  # 옛 앱이 모르는 새 종류 푸시(답글 등)를 보낼 최소 앱 버전(예: 1.5.0). 비우면 새 종류 푸시는 보내지 않고 알림함에만 쌓는다
+  new-type-min-app-version: ${PUSH_NEW_TYPE_MIN_APP_VERSION:}
 
 notification:
   # 알림함에 알림을 남겨 두는 날 수. 지나면 매일 새벽 4시(한국시간)에 지운다

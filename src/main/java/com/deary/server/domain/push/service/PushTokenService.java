@@ -9,6 +9,7 @@ import com.deary.server.global.exception.CommonErrorCode;
 import com.deary.server.global.exception.CustomException;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -45,6 +46,17 @@ public class PushTokenService {
 	@Transactional(readOnly = true)
 	public List<PushToken> findAllPushToken(Long userId) {
 		return pushTokenRepository.findAllPushTokenByUserId(userId);
+	}
+
+	/**
+	 * 여러 사람의 토큰. 정지된 사람의 토큰은 뺀다.
+	 */
+	@Transactional(readOnly = true)
+	public List<PushToken> findAllPushToken(Collection<Long> userIds) {
+		if (userIds.isEmpty()) {
+			return List.of();
+		}
+		return pushTokenRepository.findAllActivePushTokenByUserIdInAndLanguageIn(userIds, EnumSet.allOf(PushLanguage.class));
 	}
 
 	/**

@@ -11,7 +11,7 @@
 
 ## 공개 프로필
 
-- `GET /users/{userId}/profile`에 자기소개(`bio`)와 교정한 일기 수(`correctedDiaryCount`)를 붙인다.
+- `GET /users/{userId}/profile`에 자기소개(`bio`)와 교정한 일기 수(`correctedDiaryCount`), 쪽지를 보낼 수 있는지(`messageSendStatus`, [message.md](message.md))를 붙인다.
 - 교정한 일기 수는 그 사람이 교정한 서로 다른 일기 수 중 종이별을 보관함에 옮긴 것이다. AI 교정(교정한 사람 없음)과 숨겨진 교정은 빼고, 지운 일기는 cascade로 빠진다.
 
 ## 종이별 보관함

@@ -4,6 +4,7 @@ import com.deary.server.domain.block.repository.UserBlockRepository;
 import com.deary.server.domain.correction.repository.CorrectionRepository;
 import com.deary.server.domain.profile.dto.request.ProfileSaveRequest;
 import com.deary.server.domain.profile.dto.response.ProfileFindResponse;
+import com.deary.server.domain.message.service.MessageEligibilityService;
 import com.deary.server.domain.profile.dto.response.PublicProfileFindResponse;
 import com.deary.server.domain.profile.dto.response.RegistrationFindResponse;
 import com.deary.server.domain.profile.entity.Profile;
@@ -52,6 +53,7 @@ public class ProfileService {
 	private final StorageProperties storageProperties;
 	private final UserBlockRepository userBlockRepository;
 	private final CorrectionRepository correctionRepository;
+	private final MessageEligibilityService messageEligibilityService;
 	private final ApplicationEventPublisher eventPublisher;
 
 	@Transactional
@@ -157,7 +159,8 @@ public class ProfileService {
 				? correctionRepository.countUncollectedStarByCorrectorId(userId)
 				: null;
 		return PublicProfileFindResponse.of(profile, profileImageUrl(profile), publicAgeOf(profile.getBirthDate()),
-				correctionRepository.countCorrectedDiaryByCorrectorId(userId), uncollectedStarCount);
+				correctionRepository.countCorrectedDiaryByCorrectorId(userId), uncollectedStarCount,
+				viewerId.equals(userId) ? null : messageEligibilityService.findMessageSendStatus(viewerId, userId));
 	}
 
 	private void validate(Long userId, ProfileSaveRequest request) {

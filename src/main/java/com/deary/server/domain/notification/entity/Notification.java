@@ -51,6 +51,9 @@ public class Notification extends BaseTimeEntity {
 	@Column(name = "group_id")
 	private Long groupId;
 
+	@Column(name = "message_id")
+	private Long messageId;
+
 	@Column(name = "admin_push_notification_id")
 	private Long adminPushNotificationId;
 
@@ -103,6 +106,29 @@ public class Notification extends BaseTimeEntity {
 
 	public static Notification createComment(Long userId, Long actorId, Long diaryId, Long commentId) {
 		return new Notification(userId, NotificationType.COMMENT, actorId, diaryId, commentId, null, null);
+	}
+
+	/**
+	 * 내 댓글에 답글이 달림. commentId는 답글 ID다.
+	 */
+	public static Notification createCommentReply(Long userId, Long actorId, Long diaryId, Long commentId) {
+		return new Notification(userId, NotificationType.COMMENT_REPLY, actorId, diaryId, commentId, null, null);
+	}
+
+	/**
+	 * 내 그룹에 새 기록이 올라옴. 여러 그룹에 공개돼도 한 사람에게 한 건이고 groupId는 알린 그룹이다.
+	 */
+	public static Notification createGroupDiary(Long userId, Long actorId, Long diaryId, Long groupId) {
+		return new Notification(userId, NotificationType.GROUP_DIARY, actorId, diaryId, null, null, groupId);
+	}
+
+	/**
+	 * 쪽지 도착. actorId는 보낸 사람이다.
+	 */
+	public static Notification createMessage(Long userId, Long actorId, Long messageId) {
+		Notification notification = new Notification(userId, NotificationType.MESSAGE, actorId, null, null, null, null);
+		notification.messageId = messageId;
+		return notification;
 	}
 
 	public boolean isRead() {
