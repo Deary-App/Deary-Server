@@ -58,26 +58,39 @@ public class AiCorrectionClient {
 		String system = AiCorrectionPrompt.system(input);
 		String user = toJson(AiCorrectionPrompt.userContent(input));
 		try {
-			String text = switch (properties.provider()) {
-				case ANTHROPIC -> callAnthropic(system, user);
-				case OPENAI -> callOpenAi(system, user);
-				case GEMINI -> callGemini(system, user);
-			};
-			return parse(text);
+			return parse(generateJson(properties.resolvedModel(), system, user, "diary_correction",
+					AiCorrectionPrompt.OUTPUT_SCHEMA, properties.maxOutputTokens()));
 		} catch (RestClientException exception) {
 			throw AiCorrectionException.beforeResponse("AI 교정 요청 실패: " + exception.getClass().getSimpleName(),
 					exception);
 		}
 	}
 
-	private String callAnthropic(String system, String user) {
-		String model = properties.resolvedModel();
+	/**
+	 * AI 교정과 같은 공급자·키로 JSON 응답을 받는다. 모델이 비어 있으면 AI 교정 모델을 쓴다.
+	 * 자동 검수의 AI 재판단처럼 교정 밖에서도 쓴다. 응답이 끝나지 않으면 AiCorrectionException을 던진다.
+	 */
+	public String generateJson(String model, String system, String user, String schemaName,
+			Map<String, Object> schema, int maxOutputTokens) {
+		if (!configured()) {
+			throw AiCorrectionException.beforeResponse("AI 설정이 없습니다.", null);
+		}
+		String resolvedModel = model == null || model.isBlank() ? properties.resolvedModel() : model;
+		return switch (properties.provider()) {
+			case ANTHROPIC -> callAnthropic(resolvedModel, system, user, schema, maxOutputTokens);
+			case OPENAI -> callOpenAi(resolvedModel, system, user, schemaName, schema, maxOutputTokens);
+			case GEMINI -> callGemini(resolvedModel, system, user, maxOutputTokens);
+		};
+	}
+
+	private String callAnthropic(String model, String system, String user, Map<String, Object> schema,
+			int maxOutputTokens) {
 		Map<String, Object> body = new HashMap<>(Map.of(
 				"model", model,
-				"max_tokens", properties.maxOutputTokens(),
+				"max_tokens", maxOutputTokens,
 				"system", system,
 				"messages", List.of(Map.of("role", "user", "content", user)),
-				"output_config", Map.of("format", Map.of("type", "json_schema", "schema", AiCorrectionPrompt.OUTPUT_SCHEMA))
+				"output_config", Map.of("format", Map.of("type", "json_schema", "schema", schema))
 		));
 		RestClient.RequestBodySpec request = restClient.post()
 				.uri(properties.resolvedBaseUrl() + "/v1/messages")
@@ -102,17 +115,17 @@ public class AiCorrectionClient {
 		return text.toString();
 	}
 
-	private String callOpenAi(String system, String user) {
+	private String callOpenAi(String model, String system, String user, String schemaName,
+			Map<String, Object> schema, int maxOutputTokens) {
 		Map<String, Object> body = Map.of(
-				"model", properties.resolvedModel(),
+				"model", model,
 				"messages", List.of(
 						Map.of("role", "system", "content", system),
 						Map.of("role", "user", "content", user)),
-				"max_completion_tokens", properties.maxOutputTokens(),
+				"max_completion_tokens", maxOutputTokens,
 				"response_format", Map.of(
 						"type", "json_schema",
-						"json_schema", Map.of("name", "diary_correction", "strict", true,
-								"schema", AiCorrectionPrompt.OUTPUT_SCHEMA))
+						"json_schema", Map.of("name", schemaName, "strict", true, "schema", schema))
 		);
 		JsonNode response = readTree(restClient.post()
 				.uri(properties.resolvedBaseUrl() + "/chat/completions")
@@ -129,15 +142,15 @@ public class AiCorrectionClient {
 		return choice.path("message").path("content").asString("");
 	}
 
-	private String callGemini(String system, String user) {
+	private String callGemini(String model, String system, String user, int maxOutputTokens) {
 		Map<String, Object> body = Map.of(
 				"systemInstruction", Map.of("parts", List.of(Map.of("text", system))),
 				"contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", user)))),
 				"generationConfig", Map.of("responseMimeType", "application/json",
-						"maxOutputTokens", properties.maxOutputTokens())
+						"maxOutputTokens", maxOutputTokens)
 		);
 		JsonNode response = readTree(restClient.post()
-				.uri(properties.resolvedBaseUrl() + "/models/" + properties.resolvedModel() + ":generateContent")
+				.uri(properties.resolvedBaseUrl() + "/models/" + model + ":generateContent")
 				.contentType(MediaType.APPLICATION_JSON)
 				.header("x-goog-api-key", properties.apiKey())
 				.body(body)
