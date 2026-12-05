@@ -90,7 +90,7 @@ public class DiaryCommentService {
 		Long parentAuthorId = parent == null || !canAccessDiary(parent.getUser().getId(), diary)
 				? null : parent.getUser().getId();
 		eventPublisher.publishEvent(new DiaryCommentCreatedEvent(comment.getId(), diaryId, diary.getUser().getId(), userId,
-				parent == null ? null : parent.getId(), parentAuthorId));
+				parent == null ? null : parent.getId(), parentAuthorId, content));
 		return toComment(userId, diary, comment, profileService.findAllProfileById(List.of(userId)), List.of());
 	}
 
