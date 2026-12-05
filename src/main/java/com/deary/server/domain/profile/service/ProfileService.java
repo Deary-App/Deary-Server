@@ -155,8 +155,11 @@ public class ProfileService {
 				|| (!viewerId.equals(userId) && profile.getUser().isSuspended())) {
 			throw new CustomException(ProfileErrorCode.PROFILE_NOT_FOUND);
 		}
+		Long uncollectedStarCount = viewerId.equals(userId)
+				? correctionRepository.countUncollectedStarByCorrectorId(userId)
+				: null;
 		return PublicProfileFindResponse.of(profile, profileImageUrl(profile), publicAgeOf(profile.getBirthDate()),
-				correctionRepository.countCorrectedDiaryByCorrectorId(userId),
+				correctionRepository.countCorrectedDiaryByCorrectorId(userId), uncollectedStarCount,
 				viewerId.equals(userId) ? null : messageEligibilityService.findMessageSendStatus(viewerId, userId));
 	}
 

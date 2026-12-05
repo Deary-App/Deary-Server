@@ -84,12 +84,38 @@ public interface CorrectionRepository extends JpaRepository<Correction, Long> {
 	List<Long> findAllRequestIdByCorrectorId(@Param("correctorId") Long correctorId);
 
 	/**
-	 * 이 사람이 교정한 일기 수. AI 교정은 교정한 사람이 없어 빠지고, 숨겨진 교정도 뺀다.
+	 * 이 사람이 교정한 일기 수. 별을 보관함에 옮긴 교정만 센다. AI 교정은 교정한 사람이 없어 빠지고, 숨겨진 교정도 뺀다.
 	 */
 	@Query("""
 			select count(distinct c.request.diary.id) from Correction c
-			where c.corrector.id = :correctorId and c.hiddenAt is null
+			where c.corrector.id = :correctorId and c.hiddenAt is null and c.starCollectedAt is not null
 			""")
 	long countCorrectedDiaryByCorrectorId(@Param("correctorId") Long correctorId);
+
+	/**
+	 * 아직 보관함에 옮기지 않은 별 수. 숨겨진 교정은 뺀다.
+	 */
+	@Query("""
+			select count(c) from Correction c
+			where c.corrector.id = :correctorId and c.hiddenAt is null and c.starCollectedAt is null
+			""")
+	long countUncollectedStarByCorrectorId(@Param("correctorId") Long correctorId);
+
+	/**
+	 * 옮기지 않은 별 중 가장 오래된 하나를 옮긴다. 동시에 눌러도 행 잠금(skip locked)으로 서로 다른 별을 옮기고,
+	 * 남은 별보다 많이 옮겨지지 않는다. 옮길 별이 없으면 0을 돌려준다.
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query(value = """
+			update corrections set star_collected_at = now()
+			where id = (
+				select id from corrections
+				where corrector_id = :correctorId and hidden_at is null and star_collected_at is null
+				order by id
+				limit 1
+				for update skip locked
+			)
+			""", nativeQuery = true)
+	int updateOldestUncollectedStarCollected(@Param("correctorId") Long correctorId);
 
 }
