@@ -42,6 +42,11 @@ public class Correction extends BaseTimeEntity {
 	@Column(name = "hidden_at")
 	private Instant hiddenAt;
 
+	// 사람 교정의 별을 프로필 보관함에 옮긴 시각. 비어 있으면 아직 옮기지 않은 별이다.
+	// 별 옮기기 쿼리로만 바꾸므로, 다른 저장이 조회 시점의 값으로 덮어쓰지 않게 일반 UPDATE에서 뺀다.
+	@Column(name = "star_collected_at", updatable = false)
+	private Instant starCollectedAt;
+
 	@Column(name = "ai", nullable = false)
 	private boolean ai;
 

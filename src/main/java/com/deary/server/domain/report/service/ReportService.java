@@ -8,6 +8,8 @@ import com.deary.server.domain.diary.entity.Diary;
 import com.deary.server.domain.diary.repository.DiaryRepository;
 import com.deary.server.domain.diary.service.DiaryVisibilityService;
 import com.deary.server.domain.group.service.GroupService;
+import com.deary.server.domain.message.entity.Message;
+import com.deary.server.domain.message.repository.MessageRepository;
 import com.deary.server.domain.profile.entity.Profile;
 import com.deary.server.domain.profile.service.ProfileService;
 import com.deary.server.domain.report.dto.request.ReportSaveRequest;
@@ -39,6 +41,7 @@ public class ReportService {
 	private final GroupService groupService;
 	private final DiaryCommentRepository diaryCommentRepository;
 	private final CorrectionRepository correctionRepository;
+	private final MessageRepository messageRepository;
 	private final UserService userService;
 	private final ProfileService profileService;
 	private final ApplicationEventPublisher eventPublisher;
@@ -89,8 +92,12 @@ public class ReportService {
 					.map(DiaryComment::getUser);
 			case USER -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
 					.map(Profile::getUser);
-			// 내 AI는 자동 검수로만 신고함에 올라온다.
-			case AI_PROFILE -> Optional.empty();
+			// 내가 받은 쪽지만 신고할 수 있다.
+			case MESSAGE -> messageRepository.findById(targetId)
+					.filter(message -> !message.isSentBy(reporterId) && message.isVisibleTo(reporterId))
+					.map(Message::getSender);
+			// 내 AI와 자기소개는 자동 검수로만 신고함에 올라온다.
+			case AI_PROFILE, BIO -> Optional.empty();
 		};
 	}
 

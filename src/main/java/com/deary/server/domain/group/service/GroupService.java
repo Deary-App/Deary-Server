@@ -3,6 +3,7 @@ package com.deary.server.domain.group.service;
 import com.deary.server.domain.ai.entity.AiProfileInfo;
 import com.deary.server.domain.ai.service.AiProfileService;
 import com.deary.server.domain.group.dto.request.GroupAiProfileModifyRequest;
+import com.deary.server.domain.group.dto.request.GroupNotificationModifyRequest;
 import com.deary.server.domain.group.dto.request.GroupSaveRequest;
 import com.deary.server.domain.group.dto.response.GroupAiProfileFindResponse;
 import com.deary.server.domain.group.dto.response.GroupFindAllResponse;
@@ -28,6 +29,7 @@ import com.deary.server.global.exception.CustomException;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -90,7 +92,8 @@ public class GroupService {
 						member.getGroup().getId(),
 						member.getGroup().getName(),
 						counts.getOrDefault(member.getGroup().getId(), 0L),
-						member.getRole()))
+						member.getRole(),
+						member.isDiaryNotification()))
 				.toList());
 	}
 
@@ -105,6 +108,23 @@ public class GroupService {
 	@Transactional(readOnly = true)
 	public List<Long> findAllGroupMemberUserId(Long groupId) {
 		return groupMemberRepository.findAllUserIdByGroupId(groupId);
+	}
+
+	/**
+	 * 그룹에 공개한 새 기록을 알릴 사람. 작성자 본인·서로 차단한 사람·정지된 사람은 빼고, 여러 그룹에 함께 있어도 한 번만 넣는다.
+	 * 알림을 켜 둔 그룹이 있으면 그 그룹(먼저 들어간 그룹 우선)으로 알린다.
+	 */
+	@Transactional(readOnly = true)
+	public List<GroupDiaryRecipient> findAllGroupDiaryRecipient(Long diaryId, Long authorId) {
+		Map<Long, GroupMember> chosen = new LinkedHashMap<>();
+		for (GroupMember member : groupMemberRepository.findAllGroupDiaryRecipient(diaryId, authorId)) {
+			chosen.merge(member.getUser().getId(), member,
+					(current, candidate) -> !current.isDiaryNotification() && candidate.isDiaryNotification() ? candidate : current);
+		}
+		return chosen.entrySet().stream()
+				.map(entry -> new GroupDiaryRecipient(entry.getKey(), entry.getValue().getGroup().getId(),
+						entry.getValue().getGroup().getName(), entry.getValue().isDiaryNotification()))
+				.toList();
 	}
 
 	/**
@@ -167,6 +187,17 @@ public class GroupService {
 
 	@Transactional(readOnly = true)
 	public GroupFindResponse findGroup(Long userId, Long groupId) {
+		GroupMember membership = findMembership(userId, groupId);
+		return toResponse(membership.getGroup(), membership, groupMemberRepository.countGroupMemberByGroupId(groupId));
+	}
+
+	/**
+	 * 이 그룹의 새 기록 알림(푸시)을 켜고 끈다. 멤버마다 따로 정한다.
+	 */
+	@Transactional
+	public GroupFindResponse modifyGroupNotification(Long userId, Long groupId, GroupNotificationModifyRequest request) {
+		findMembership(userId, groupId);
+		groupMemberRepository.updateGroupMemberDiaryNotification(groupId, userId, request.diaryNotification(), Instant.now());
 		GroupMember membership = findMembership(userId, groupId);
 		return toResponse(membership.getGroup(), membership, groupMemberRepository.countGroupMemberByGroupId(groupId));
 	}
@@ -303,10 +334,7 @@ public class GroupService {
 					.filter(member -> !member.getUser().getId().equals(userId))
 					.findFirst()
 					.ifPresentOrElse(
-							member -> {
-								member.promoteToOwner();
-								groupMemberRepository.flush();
-							},
+							member -> groupMemberRepository.updateGroupMemberRole(member.getId(), GroupRole.OWNER, Instant.now()),
 							() -> groupRepository.findById(groupId).ifPresent(this::deleteGroup));
 		}
 	}
@@ -388,7 +416,7 @@ public class GroupService {
 
 	private GroupFindResponse toResponse(Group group, GroupMember membership, long memberCount) {
 		return new GroupFindResponse(group.getId(), group.getName(), memberCount, membership.getRole(),
-				group.getInviteCode(), groupProperties.inviteUrlBase() + group.getInviteCode());
+				group.getInviteCode(), groupProperties.inviteUrlBase() + group.getInviteCode(), membership.isDiaryNotification());
 	}
 
 	private GroupAiProfileFindResponse toAiProfileResponse(GroupMember membership, AiProfileInfo info) {

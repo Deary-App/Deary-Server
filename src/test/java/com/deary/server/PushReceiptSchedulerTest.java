@@ -68,8 +68,8 @@ class PushReceiptSchedulerTest {
 	void setUp() {
 		given(expoPushClient.enabled()).willReturn(true);
 		user = userRepository.save(User.create("user@example.com"));
-		pushTokenService.registerPushToken(user.getId(), REMOVED_DEVICE_TOKEN, PushLanguage.KO);
-		pushTokenService.registerPushToken(user.getId(), ACTIVE_DEVICE_TOKEN, PushLanguage.KO);
+		pushTokenService.registerPushToken(user.getId(), REMOVED_DEVICE_TOKEN, PushLanguage.KO, null);
+		pushTokenService.registerPushToken(user.getId(), ACTIVE_DEVICE_TOKEN, PushLanguage.KO, null);
 		pushTicketService.registerAllPushTicket(List.of(
 				new AcceptedTicket("ticket-removed", REMOVED_DEVICE_TOKEN),
 				new AcceptedTicket("ticket-active", ACTIVE_DEVICE_TOKEN),
@@ -91,7 +91,7 @@ class PushReceiptSchedulerTest {
 	@Test
 	void 푸시를_보낸_뒤_다시_등록한_토큰은_예전_결과로_지우지_않는다() throws InterruptedException {
 		Thread.sleep(5);
-		pushTokenService.registerPushToken(user.getId(), REMOVED_DEVICE_TOKEN, PushLanguage.KO);
+		pushTokenService.registerPushToken(user.getId(), REMOVED_DEVICE_TOKEN, PushLanguage.KO, null);
 		given(expoPushClient.findAllReceipt(anyList())).willReturn(new ReceiptResult(
 				Set.of("ticket-removed"), Set.of("ticket-removed")));
 

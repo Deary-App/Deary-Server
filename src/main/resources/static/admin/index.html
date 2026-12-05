@@ -82,7 +82,7 @@ section h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0
   ];
   const STATUS_LABEL = Object.fromEntries(STATUSES);
   const STATUS_BADGE = { PENDING: 'danger', AUTO_HIDDEN: 'danger', HIDDEN: 'warn', SUSPENDED: 'warn', DISMISSED: 'ok' };
-  const TARGET_LABEL = { DIARY: '일기', CORRECTION: '교정', USER: '사용자', GROUP: '그룹', COMMENT: '댓글', AI_PROFILE: '사용자 AI' };
+  const TARGET_LABEL = { DIARY: '일기', CORRECTION: '교정', USER: '사용자', GROUP: '그룹', COMMENT: '댓글', AI_PROFILE: '사용자 AI', BIO: '자기소개', MESSAGE: '쪽지' };
   const REASON_LABEL = { SPAM: '스팸', ABUSE: '욕설·괴롭힘', SEXUAL: '성적 콘텐츠', PERSONAL_INFO: '개인정보 노출', OTHER: '기타' };
   const app = document.getElementById('app');
   let currentStatus = 'PENDING';
@@ -207,9 +207,10 @@ section h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0
     const user = report.targetUser;
     if (!user) return el('div', { class: 'card' }, el('p', { class: 'sub' }, '탈퇴한 사용자예요.'));
     return el('div', { class: 'card' },
-      el('section', {}, el('h2', {}, '사용자 프로필' + (user.profileImageHidden ? ' · 사진 내림' : ''))),
+      el('section', {}, el('h2', {}, '사용자 프로필' + (user.profileImageHidden ? ' · 사진 내림' : '') + (user.bioHidden ? ' · 자기소개 숨김' : ''))),
       user.profileImageUrl ? el('div', { class: 'photos' }, el('div', { class: 'avatar' }, photoButton(user.profileImageUrl, '보기'))) : el('p', { class: 'sub' }, '프로필 사진 없음'),
-      el('div', { class: 'title' }, user.nickname || '(프로필 없음)'));
+      el('div', { class: 'title' }, user.nickname || '(프로필 없음)'),
+      el('p', { class: 'content' }, user.bio || '(자기소개 없음)'));
   }
 
   async function renderDetail(reportId) {
@@ -240,7 +241,8 @@ section h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0
     };
     const hideLabel = report.targetType === 'USER' ? '프로필 사진 내리기'
       : report.targetType === 'GROUP' ? '그룹 AI 초기화'
-      : report.targetType === 'AI_PROFILE' ? '사용자 AI 초기화' : '숨기기';
+      : report.targetType === 'AI_PROFILE' ? '사용자 AI 초기화'
+      : report.targetType === 'BIO' ? '자기소개 숨기기' : '숨기기';
     const buttons = report.status === 'AUTO_HIDDEN'
       ? [
         el('button', { onclick: () => act('DISMISS', '문제없음으로 처리하고 다시 공개할까요?') }, '문제없음 (다시 공개)'),

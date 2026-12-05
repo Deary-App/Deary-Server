@@ -24,6 +24,8 @@ import com.deary.server.domain.report.entity.ReportStatus;
 import com.deary.server.domain.report.entity.ReportTargetType;
 import com.deary.server.domain.report.event.ReportRegisteredEvent;
 import com.deary.server.domain.report.exception.ReportErrorCode;
+import com.deary.server.domain.message.entity.Message;
+import com.deary.server.domain.message.repository.MessageRepository;
 import com.deary.server.domain.report.repository.ReportRepository;
 import com.deary.server.domain.user.entity.User;
 import com.deary.server.domain.user.repository.UserRepository;
@@ -60,6 +62,7 @@ public class ReportModerationService {
 	private final AiProfileService aiProfileService;
 	private final UserRepository userRepository;
 	private final DiaryCommentRepository diaryCommentRepository;
+	private final MessageRepository messageRepository;
 	private final SupabaseStorageClient storageClient;
 	private final StorageProperties storageProperties;
 	private final ApplicationEventPublisher eventPublisher;
@@ -157,6 +160,10 @@ public class ReportModerationService {
 			case COMMENT -> diaryCommentRepository.findById(report.getTargetId())
 					.orElseThrow(() -> new CustomException(ReportErrorCode.TARGET_GONE))
 					.hide(now);
+			case BIO -> profileService.findProfile(findTargetUser(report).getId()).hideBio(now);
+			case MESSAGE -> messageRepository.findById(report.getTargetId())
+					.orElseThrow(() -> new CustomException(ReportErrorCode.TARGET_GONE))
+					.hide(now);
 		}
 	}
 
@@ -186,6 +193,9 @@ public class ReportModerationService {
 			case GROUP, AI_PROFILE -> {
 			}
 			case COMMENT -> diaryCommentRepository.findById(report.getTargetId()).ifPresent(DiaryComment::unhide);
+			case BIO -> Optional.ofNullable(profileService.findAllProfileById(List.of(report.getTargetId()))
+					.get(report.getTargetId())).ifPresent(Profile::unhideBio);
+			case MESSAGE -> messageRepository.findById(report.getTargetId()).ifPresent(Message::unhide);
 		}
 	}
 
@@ -226,6 +236,11 @@ public class ReportModerationService {
 					.map(comment -> new AutoModerationTarget(comment.getContent(), List.of()));
 			case AI_PROFILE -> aiProfileService.findSavedAiProfileInfo(targetId)
 					.map(this::toAiProfileModerationTarget);
+			case BIO -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
+					.filter(profile -> profile.getBio() != null && !profile.isBioHidden())
+					.map(profile -> new AutoModerationTarget(profile.getBio(), List.of()));
+			// 쪽지는 두 사람만 보는 글이라 자동 검수하지 않는다.
+			case MESSAGE -> Optional.empty();
 		};
 	}
 
@@ -305,6 +320,15 @@ public class ReportModerationService {
 				comment.hide(now);
 				return comment.getUser();
 			});
+			case BIO -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
+					.map(profile -> {
+						profile.hideBio(now);
+						return profile.getUser();
+					});
+			case MESSAGE -> messageRepository.findById(targetId).map(message -> {
+				message.hide(now);
+				return message.getSender();
+			});
 		};
 		if (targetUser.isEmpty()) {
 			return;
@@ -366,6 +390,8 @@ public class ReportModerationService {
 				profile == null ? null : storageClient.publicUrl(storageProperties.profileBucket(),
 						profile.getProfileImagePath()),
 				profile != null && profile.isProfileImageHidden(),
+				profile == null ? null : profile.getBio(),
+				profile != null && profile.isBioHidden(),
 				user.isSuspended(),
 				reportRepository.countReportByTargetUserId(user.getId())
 		);

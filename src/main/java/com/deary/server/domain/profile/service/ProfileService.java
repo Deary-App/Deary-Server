@@ -1,11 +1,14 @@
 package com.deary.server.domain.profile.service;
 
 import com.deary.server.domain.block.repository.UserBlockRepository;
+import com.deary.server.domain.correction.repository.CorrectionRepository;
 import com.deary.server.domain.profile.dto.request.ProfileSaveRequest;
 import com.deary.server.domain.profile.dto.response.ProfileFindResponse;
+import com.deary.server.domain.message.service.MessageEligibilityService;
 import com.deary.server.domain.profile.dto.response.PublicProfileFindResponse;
 import com.deary.server.domain.profile.dto.response.RegistrationFindResponse;
 import com.deary.server.domain.profile.entity.Profile;
+import com.deary.server.domain.profile.event.ProfileBioChangedEvent;
 import com.deary.server.domain.profile.event.ProfileImageChangedEvent;
 import com.deary.server.domain.profile.event.ProfileNicknameChangedEvent;
 import com.deary.server.domain.profile.exception.ProfileErrorCode;
@@ -23,6 +26,7 @@ import java.time.ZoneId;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -48,6 +52,8 @@ public class ProfileService {
 	private final SupabaseStorageClient storageClient;
 	private final StorageProperties storageProperties;
 	private final UserBlockRepository userBlockRepository;
+	private final CorrectionRepository correctionRepository;
+	private final MessageEligibilityService messageEligibilityService;
 	private final ApplicationEventPublisher eventPublisher;
 
 	@Transactional
@@ -78,6 +84,25 @@ public class ProfileService {
 		profileRepository.flush();
 		publishImageChanged(userId, previousImagePath, profile.getProfileImagePath());
 		publishNicknameChanged(userId, previousNickname, profile.getNickname());
+		return ProfileFindResponse.of(profile, user.getEmail(), profileImageUrl(profile));
+	}
+
+	/**
+	 * 자기소개를 바꾼다. 앞뒤 공백을 빼고 비었으면 지운다. 바뀌었으면 저장 뒤 AI 자동 검수를 한다.
+	 * 옛 앱의 프로필 저장(PUT /me/profile)으로 지워지지 않도록 따로 저장한다.
+	 */
+	@Transactional
+	public ProfileFindResponse modifyBio(Long userId, String bio) {
+		User user = userService.findUser(userId);
+		Profile profile = profileRepository.findById(userId)
+				.orElseThrow(() -> new CustomException(ProfileErrorCode.PROFILE_NOT_FOUND));
+		String stripped = bio == null || bio.isBlank() ? null : bio.strip();
+		boolean changed = !Objects.equals(profile.getBio(), stripped);
+		profile.modifyBio(stripped);
+		profileRepository.flush();
+		if (changed && stripped != null) {
+			eventPublisher.publishEvent(new ProfileBioChangedEvent(userId));
+		}
 		return ProfileFindResponse.of(profile, user.getEmail(), profileImageUrl(profile));
 	}
 
@@ -130,7 +155,12 @@ public class ProfileService {
 				|| (!viewerId.equals(userId) && profile.getUser().isSuspended())) {
 			throw new CustomException(ProfileErrorCode.PROFILE_NOT_FOUND);
 		}
-		return PublicProfileFindResponse.of(profile, profileImageUrl(profile), publicAgeOf(profile.getBirthDate()));
+		Long uncollectedStarCount = viewerId.equals(userId)
+				? correctionRepository.countUncollectedStarByCorrectorId(userId)
+				: null;
+		return PublicProfileFindResponse.of(profile, profileImageUrl(profile), publicAgeOf(profile.getBirthDate()),
+				correctionRepository.countCorrectedDiaryByCorrectorId(userId), uncollectedStarCount,
+				viewerId.equals(userId) ? null : messageEligibilityService.findMessageSendStatus(viewerId, userId));
 	}
 
 	private void validate(Long userId, ProfileSaveRequest request) {

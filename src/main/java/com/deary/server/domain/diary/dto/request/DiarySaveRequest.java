@@ -1,5 +1,6 @@
 package com.deary.server.domain.diary.dto.request;
 
+import com.deary.server.domain.diary.entity.DiaryPhotoShape;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
@@ -61,7 +62,10 @@ public record DiarySaveRequest(
 			@NotNull(message = "사진 회전을 입력해 주세요.")
 			@DecimalMin(value = "-360.0", message = "사진 회전은 -360~360도 사이여야 합니다.")
 			@DecimalMax(value = "360.0", message = "사진 회전은 -360~360도 사이여야 합니다.")
-			Double rotation
+			Double rotation,
+
+			@Schema(description = "쓸 때 고른 모양 (ROUNDED: 둥근 정사각형, SQUARE: 각진 정사각형, CIRCLE: 동그라미, PORTRAIT: 세로 3:4, LANDSCAPE: 가로 4:3, HEART: 하트). 보내지 않으면 null로 저장하고, 여섯 값이 아니면 400 (COMMON_INVALID_REQUEST_BODY)")
+			DiaryPhotoShape shape
 	) {
 	}
 

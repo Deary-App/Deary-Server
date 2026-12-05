@@ -42,7 +42,7 @@ class LogoutPushTokenTest {
 	@Test
 	void 로그아웃할_때_보낸_내_푸시_토큰을_함께_지운다() {
 		User me = userRepository.save(User.create("me@example.com"));
-		pushTokenService.registerPushToken(me.getId(), MY_TOKEN, PushLanguage.KO);
+		pushTokenService.registerPushToken(me.getId(), MY_TOKEN, PushLanguage.KO, null);
 		String refreshToken = tokenService.generateTokens(me.getId()).refreshToken();
 
 		authService.handleLogout(new LogoutRequest(refreshToken, MY_TOKEN));
@@ -54,7 +54,7 @@ class LogoutPushTokenTest {
 	void 다른_사람의_푸시_토큰은_지우지_않는다() {
 		User me = userRepository.save(User.create("me@example.com"));
 		User other = userRepository.save(User.create("other@example.com"));
-		pushTokenService.registerPushToken(other.getId(), OTHER_TOKEN, PushLanguage.KO);
+		pushTokenService.registerPushToken(other.getId(), OTHER_TOKEN, PushLanguage.KO, null);
 		String refreshToken = tokenService.generateTokens(me.getId()).refreshToken();
 
 		authService.handleLogout(new LogoutRequest(refreshToken, OTHER_TOKEN));
@@ -65,7 +65,7 @@ class LogoutPushTokenTest {
 	@Test
 	void 푸시_토큰을_보내지_않으면_푸시_토큰은_그대로다() {
 		User me = userRepository.save(User.create("me@example.com"));
-		pushTokenService.registerPushToken(me.getId(), MY_TOKEN, PushLanguage.KO);
+		pushTokenService.registerPushToken(me.getId(), MY_TOKEN, PushLanguage.KO, null);
 		String refreshToken = tokenService.generateTokens(me.getId()).refreshToken();
 
 		authService.handleLogout(new LogoutRequest(refreshToken, null));
@@ -76,7 +76,7 @@ class LogoutPushTokenTest {
 	@Test
 	void 없는_리프레시_토큰이면_푸시_토큰을_지우지_않는다() {
 		User me = userRepository.save(User.create("me@example.com"));
-		pushTokenService.registerPushToken(me.getId(), MY_TOKEN, PushLanguage.KO);
+		pushTokenService.registerPushToken(me.getId(), MY_TOKEN, PushLanguage.KO, null);
 
 		authService.handleLogout(new LogoutRequest("unknown-refresh-token", MY_TOKEN));
 

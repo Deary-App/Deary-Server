@@ -35,6 +35,12 @@ public class GroupMember extends BaseTimeEntity {
 	@Column(name = "role", nullable = false, length = 10)
 	private GroupRole role;
 
+	/**
+	 * 이 그룹의 새 기록 푸시를 받는지. 꺼도 알림함에는 쌓인다.
+	 */
+	@Column(name = "diary_notification", nullable = false)
+	private boolean diaryNotification;
+
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "group_id", nullable = false)
 	private Group group;
@@ -47,6 +53,7 @@ public class GroupMember extends BaseTimeEntity {
 		this.group = group;
 		this.user = user;
 		this.role = role;
+		this.diaryNotification = true;
 	}
 
 	public static GroupMember create(Group group, User user, GroupRole role) {
@@ -55,10 +62,6 @@ public class GroupMember extends BaseTimeEntity {
 
 	public boolean isOwner() {
 		return role == GroupRole.OWNER;
-	}
-
-	public void promoteToOwner() {
-		this.role = GroupRole.OWNER;
 	}
 
 }
