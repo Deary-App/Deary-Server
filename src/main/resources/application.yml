@@ -1,6 +1,12 @@
+server:
+  # 배포 때 옛 컨테이너가 받은 요청을 마저 처리하고 꺼진다(무중단 교체)
+  shutdown: graceful
+
 spring:
   application:
     name: deary-server
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
   profiles:
     default: local
   jpa:
@@ -20,6 +26,11 @@ management:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      # /actuator/health/readiness · /actuator/health/liveness — 교체 중 새 컨테이너가 준비됐는지 확인할 때 쓴다
+      probes:
+        enabled: true
 
 jwt:
   issuer: deary-server

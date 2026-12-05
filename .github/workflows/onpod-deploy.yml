@@ -1,9 +1,10 @@
-# onpod ci init이 만든 파일 — deploy 브랜치에 push 하면 onpod 앱 「deary-server」의 새 버전을 서버에서 빌드해 배포해요(데이터·환경변수 그대로).
-# onpod-ci: app=deary-server kind=server provider=github v1
+# onpod ci init이 만든 파일 — deploy 브랜치에 push 하면 onpod 앱 「deary-api」의 새 버전을 서버에서 빌드해 배포해요(데이터·환경변수 그대로).
+# deary-api는 자동 확장(autoscale) 1대 앱이라, 새 컨테이너가 준비된 뒤 옛 컨테이너를 내리는 무중단 교체예요. 공개 주소는 deary-server.onpod.ai.
+# onpod-ci: app=deary-api kind=server provider=github v1
 # 필요한 비밀: ONPOD_TOKEN (Settings → Secrets and variables → Actions)
-# 다시 만들기: onpod ci init --app deary-server --provider github --branch deploy --no-key --force
+# 다시 만들기: onpod ci init --app deary-api --provider github --branch deploy --no-key --force
 
-name: "onpod deploy · deary-server"
+name: "onpod deploy · deary-api"
 
 on:
   push:
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: "onpod-deploy-deary-server"
+  group: "onpod-deploy-deary-api"
   cancel-in-progress: false
 
 permissions:
@@ -57,9 +58,9 @@ jobs:
           ONPOD_TOKEN: ${{ secrets.ONPOD_TOKEN }}
         run: |
           set -eu
-          [ -n "${ONPOD_TOKEN:-}" ] || { echo "::error::ONPOD_TOKEN이 비어 있어요 — Settings → Secrets and variables → Actions에 onpod CI 키를 넣어 주세요 (키 만들기: onpod ci init --app deary-server)"; exit 1; }
+          [ -n "${ONPOD_TOKEN:-}" ] || { echo "::error::ONPOD_TOKEN이 비어 있어요 — Settings → Secrets and variables → Actions에 onpod CI 키를 넣어 주세요 (키 만들기: onpod ci init --app deary-api)"; exit 1; }
           ONPOD_SHA12=${GITHUB_SHA%"${GITHUB_SHA#????????????}"}
-          if ! onpod app update deary-server --build . --build-tag "deary-server:$ONPOD_SHA12"; then
-            echo "::error::onpod 배포가 실패했어요 — 위 오류를 보세요. 401이면 키가 틀렸거나 만료됐어요(새 키: onpod ci init --app deary-server). 되돌리기: onpod app rollback deary-server"
+          if ! onpod app update deary-api --build . --build-tag "deary-api:$ONPOD_SHA12"; then
+            echo "::error::onpod 배포가 실패했어요 — 위 오류를 보세요. 401이면 키가 틀렸거나 만료됐어요(새 키: onpod ci init --app deary-api). 되돌리기: onpod app rollback deary-api"
             exit 1
           fi
