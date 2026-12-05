@@ -51,6 +51,9 @@ public class Notification extends BaseTimeEntity {
 	@Column(name = "group_id")
 	private Long groupId;
 
+	@Column(name = "message_id")
+	private Long messageId;
+
 	@Column(name = "admin_push_notification_id")
 	private Long adminPushNotificationId;
 
@@ -117,6 +120,15 @@ public class Notification extends BaseTimeEntity {
 	 */
 	public static Notification createGroupDiary(Long userId, Long actorId, Long diaryId, Long groupId) {
 		return new Notification(userId, NotificationType.GROUP_DIARY, actorId, diaryId, null, null, groupId);
+	}
+
+	/**
+	 * 쪽지 도착. actorId는 보낸 사람이다.
+	 */
+	public static Notification createMessage(Long userId, Long actorId, Long messageId) {
+		Notification notification = new Notification(userId, NotificationType.MESSAGE, actorId, null, null, null, null);
+		notification.messageId = messageId;
+		return notification;
 	}
 
 	public boolean isRead() {

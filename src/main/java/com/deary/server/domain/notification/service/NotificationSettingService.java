@@ -33,7 +33,8 @@ public class NotificationSettingService {
 		userService.findUser(userId);
 		NotificationSetting setting = notificationSettingRepository.findById(userId)
 				.orElseGet(() -> NotificationSetting.createDefault(userId));
-		setting.modify(request.correction(), request.comment(), request.commentReply(), request.groupDiary());
+		setting.modify(request.correction(), request.comment(), request.commentReply(), request.groupDiary(),
+				request.message());
 		try {
 			notificationSettingRepository.saveAndFlush(setting);
 		} catch (DataIntegrityViolationException exception) {

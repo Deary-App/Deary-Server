@@ -20,6 +20,8 @@ public enum NotificationType {
 	/** 교정을 기다리는 내 기록에 AI 교정을 받아 보라는 안내 */
 	AI_NUDGE,
 	/** 운영자 공지·광고 푸시 */
-	ANNOUNCEMENT
+	ANNOUNCEMENT,
+	/** 쪽지가 도착함. actor가 보낸 사람이다 */
+	MESSAGE
 
 }

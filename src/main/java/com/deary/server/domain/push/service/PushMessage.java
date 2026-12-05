@@ -30,6 +30,10 @@ enum PushMessage {
 			new Text("{group}", "{group}", "{name}님이 새 기록을 썼어요", "새 기록이 올라왔어요"),
 			new Text("{group}", "{group}", "{name}さんが新しい日記を書きました", "新しい日記が投稿されました"),
 			new Text("{group}", "{group}", "{name} wrote a new diary", "A new diary was posted")),
+	MESSAGE_RECEIVED(
+			new Text("{name}님의 쪽지가 도착했어요", "쪽지가 도착했어요", "Deary에서 열어 보세요", "Deary에서 열어 보세요"),
+			new Text("{name}さんから手紙が届きました", "手紙が届きました", "Dearyで開いてみてください", "Dearyで開いてみてください"),
+			new Text("A message from {name} has arrived", "A message has arrived", "Open it in Deary", "Open it in Deary")),
 	AI_NUDGE(
 			new Text("교정이 아직 없어요", "교정이 아직 없어요", "AI에게 먼저 받아 볼까요?", "AI에게 먼저 받아 볼까요?"),
 			new Text("まだ添削がありません", "まだ添削がありません", "AIに先に添削してもらいませんか？", "AIに先に添削してもらいませんか？"),
