@@ -120,6 +120,8 @@ push:
   expo:
     enabled: ${PUSH_ENABLED:true}
     access-token: ${EXPO_ACCESS_TOKEN:}
+  # 옛 앱이 모르는 새 종류 푸시(답글 등)를 보낼 최소 앱 버전(예: 1.5.0). 비우면 새 종류 푸시는 보내지 않고 알림함에만 쌓는다
+  new-type-min-app-version: ${PUSH_NEW_TYPE_MIN_APP_VERSION:}
 
 notification:
   # 알림함에 알림을 남겨 두는 날 수. 지나면 매일 새벽 4시(한국시간)에 지운다

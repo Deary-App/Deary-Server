@@ -12,7 +12,7 @@ import org.springframework.data.repository.query.Param;
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
 	/**
-	 * 최신 알림이 위. 서로 차단한 사람이 일으킨 알림과 숨겨진 댓글의 알림은 뺀다.
+	 * 최신 알림이 위. 서로 차단한 사람이 일으킨 알림과 숨겨졌거나 자리만 남은 댓글의 알림은 뺀다.
 	 */
 	@Query("""
 			select n from Notification n
@@ -25,7 +25,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 			)
 			and not exists (
 				select c.id from DiaryComment c
-				where c.id = n.commentId and c.hiddenAt is not null
+				where c.id = n.commentId and (c.hiddenAt is not null or c.deletedAt is not null)
 			)
 			order by n.id desc
 			""")
@@ -45,7 +45,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 			)
 			and not exists (
 				select c.id from DiaryComment c
-				where c.id = n.commentId and c.hiddenAt is not null
+				where c.id = n.commentId and (c.hiddenAt is not null or c.deletedAt is not null)
 			)
 			""")
 	long countUnreadNotification(@Param("userId") Long userId);
