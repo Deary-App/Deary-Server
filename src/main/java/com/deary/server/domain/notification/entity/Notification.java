@@ -112,6 +112,13 @@ public class Notification extends BaseTimeEntity {
 		return new Notification(userId, NotificationType.COMMENT_REPLY, actorId, diaryId, commentId, null, null);
 	}
 
+	/**
+	 * 내 그룹에 새 기록이 올라옴. 여러 그룹에 공개돼도 한 사람에게 한 건이고 groupId는 알린 그룹이다.
+	 */
+	public static Notification createGroupDiary(Long userId, Long actorId, Long diaryId, Long groupId) {
+		return new Notification(userId, NotificationType.GROUP_DIARY, actorId, diaryId, null, null, groupId);
+	}
+
 	public boolean isRead() {
 		return readAt != null;
 	}

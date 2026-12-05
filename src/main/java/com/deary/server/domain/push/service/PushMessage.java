@@ -3,7 +3,7 @@ package com.deary.server.domain.push.service;
 import com.deary.server.domain.push.entity.PushLanguage;
 
 /**
- * 알림 종류별 제목·본문. {name}은 상대 닉네임이며, 닉네임이 없으면 이름 없는 문구를 쓴다.
+ * 알림 종류별 제목·본문. {name}은 상대 닉네임이며, 닉네임이 없으면 이름 없는 문구를 쓴다. {group}은 그룹 이름이다.
  */
 enum PushMessage {
 
@@ -23,6 +23,10 @@ enum PushMessage {
 			new Text("답글이 달렸어요", "{name} 님이 내 댓글에 답글을 남겼어요.", "내 댓글에 답글이 달렸어요."),
 			new Text("返信が届きました", "{name}さんがあなたのコメントに返信しました。", "あなたのコメントに返信が届きました。"),
 			new Text("New reply", "{name} replied to your comment.", "Someone replied to your comment.")),
+	GROUP_DIARY_CREATED(
+			new Text("그룹에 새 기록이 올라왔어요", "{name} 님이 {group} 그룹에 기록을 올렸어요.", "{group} 그룹에 새 기록이 올라왔어요."),
+			new Text("グループに新しい日記が届きました", "{name}さんが{group}グループに日記を投稿しました。", "{group}グループに新しい日記が投稿されました。"),
+			new Text("New diary in your group", "{name} posted a diary in {group}.", "A new diary was posted in {group}.")),
 	AI_NUDGE(
 			new Text("교정이 아직 없어요", "AI에게 먼저 받아 볼까요?", "AI에게 먼저 받아 볼까요?"),
 			new Text("まだ添削がありません", "AIに先に添削してもらいませんか？", "AIに先に添削してもらいませんか？"),
@@ -47,8 +51,13 @@ enum PushMessage {
 	}
 
 	String body(PushLanguage language, String name) {
+		return body(language, name, null);
+	}
+
+	String body(PushLanguage language, String name, String groupName) {
 		Text text = text(language);
-		return name == null || name.isBlank() ? text.anonymousBody() : text.body().replace("{name}", name);
+		String body = name == null || name.isBlank() ? text.anonymousBody() : text.body().replace("{name}", name);
+		return groupName == null ? body : body.replace("{group}", groupName);
 	}
 
 	private Text text(PushLanguage language) {

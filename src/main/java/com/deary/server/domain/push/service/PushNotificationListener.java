@@ -5,6 +5,9 @@ import com.deary.server.domain.comment.event.DiaryCommentCreatedEvent;
 import com.deary.server.domain.correction.event.AiCorrectionFailedEvent;
 import com.deary.server.domain.correction.event.CorrectionCompletedEvent;
 import com.deary.server.domain.correction.event.CorrectionReactionCreatedEvent;
+import com.deary.server.domain.diary.event.DiaryCreatedEvent;
+import com.deary.server.domain.group.service.GroupDiaryRecipient;
+import com.deary.server.domain.group.service.GroupService;
 import com.deary.server.domain.notification.entity.Notification;
 import com.deary.server.domain.notification.entity.NotificationType;
 import com.deary.server.domain.notification.service.NotificationService;
@@ -15,6 +18,7 @@ import com.deary.server.domain.push.client.ExpoPushClient;
 import com.deary.server.domain.push.client.ExpoPushClient.ExpoPushMessage;
 import com.deary.server.domain.push.client.ExpoPushClient.SendResult;
 import com.deary.server.domain.push.entity.PushToken;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +30,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * 교정 도착·고마워요·댓글·답글·AI 교정 실패·AI 교정 안내를 받는 사람의 기기로 푸시 알림을 보낸다. 커밋된 뒤 따로 보내서 실패해도 원래 요청에는 영향이 없다.
+ * 교정 도착·고마워요·댓글·답글·그룹 새 기록·AI 교정 실패·AI 교정 안내를 받는 사람의 기기로 푸시 알림을 보낸다. 커밋된 뒤 따로 보내서 실패해도 원래 요청에는 영향이 없다.
  * 모든 알림을 먼저 알림함에 쌓고, 교정 도착·고마워요·댓글·답글은 받는 사람이 그 종류의 푸시를 켜 둔 경우에만 보낸다.
  * data.type과 diaryId로 앱이 알림을 눌렀을 때 열 화면을 정한다.
  */
@@ -42,6 +46,8 @@ public class PushNotificationListener {
 	private static final String TYPE_AI_NUDGE = "AI_NUDGE";
 	private static final String TYPE_COMMENT = "COMMENT";
 	private static final String TYPE_COMMENT_REPLY = "COMMENT_REPLY";
+	private static final String TYPE_GROUP_DIARY = "GROUP_DIARY";
+	private static final int EXPO_BATCH_SIZE = 100;
 
 	private final PushTokenService pushTokenService;
 	private final PushTicketService pushTicketService;
@@ -50,6 +56,7 @@ public class PushNotificationListener {
 	private final NotificationService notificationService;
 	private final NotificationSettingService notificationSettingService;
 	private final PushProperties pushProperties;
+	private final GroupService groupService;
 
 	@Async
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -96,6 +103,34 @@ public class PushNotificationListener {
 		}
 		send(event.diaryAuthorId(), nickname(event.commenterId()), PushMessage.COMMENT_CREATED,
 				Map.of("type", TYPE_COMMENT, "diaryId", event.diaryId(), "commentId", event.commentId()));
+	}
+
+	/**
+	 * 그룹에 공개한 기록이 새로 올라오면 그 그룹들의 멤버에게 알린다(작성자·서로 차단한 사람·정지된 사람 제외, 사람당 1건).
+	 * 모두 알림함에 쌓고, 푸시는 그 그룹 알림을 켜 둔 사람의 새 앱 버전 기기에만 100건씩 나눠 보낸다. 자동 검수 결과와 상관없이 바로 보낸다.
+	 */
+	@Async
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	public void notifyGroupDiaryCreated(DiaryCreatedEvent event) {
+		List<GroupDiaryRecipient> recipients;
+		try {
+			recipients = groupService.findAllGroupDiaryRecipient(event.diaryId(), event.authorId());
+		} catch (RuntimeException exception) {
+			log.warn("그룹 새 기록 알림 대상 조회 실패 diaryId={} error={}", event.diaryId(), exception.getClass().getSimpleName());
+			return;
+		}
+		if (recipients.isEmpty()) {
+			return;
+		}
+		Map<Long, GroupDiaryRecipient> pushTargets = new HashMap<>();
+		for (GroupDiaryRecipient recipient : recipients) {
+			boolean allowed = registerNotification(Notification.createGroupDiary(
+					recipient.userId(), event.authorId(), event.diaryId(), recipient.groupId()));
+			if (allowed && recipient.diaryNotification()) {
+				pushTargets.put(recipient.userId(), recipient);
+			}
+		}
+		sendGroupDiary(event, pushTargets);
 	}
 
 	@Async
@@ -186,6 +221,54 @@ public class PushNotificationListener {
 					data.get("type"), recipientId, messages.size(), result.expiredTokens().size());
 		} catch (RuntimeException exception) {
 			log.warn("푸시 알림 전송 실패 type={} recipientId={} error={}", data.get("type"), recipientId, exception.getClass().getSimpleName());
+		}
+	}
+
+	private void sendGroupDiary(DiaryCreatedEvent event, Map<Long, GroupDiaryRecipient> pushTargets) {
+		if (!expoPushClient.enabled() || pushTargets.isEmpty()) {
+			return;
+		}
+		try {
+			String name = nickname(event.authorId());
+			List<ExpoPushMessage> messages = pushTokenService.findAllPushToken(pushTargets.keySet()).stream()
+					.filter(token -> pushProperties.supportsNewType(token.getAppVersion()))
+					.map(token -> {
+						GroupDiaryRecipient recipient = pushTargets.get(token.getUser().getId());
+						return new ExpoPushMessage(
+								token.getToken(),
+								PushMessage.GROUP_DIARY_CREATED.title(token.getLanguage()),
+								PushMessage.GROUP_DIARY_CREATED.body(token.getLanguage(), name, recipient.groupName()),
+								Map.of("type", TYPE_GROUP_DIARY, "diaryId", event.diaryId(), "groupId", recipient.groupId()),
+								"default");
+					})
+					.toList();
+			int expired = 0;
+			int failedBatches = 0;
+			// 한 묶음이 실패해도 나머지 묶음은 보낸다. 보낸 뒤 정리(만료 토큰 삭제·티켓 저장)가 실패해도 다시 보내지 않는다.
+			for (int from = 0; from < messages.size(); from += EXPO_BATCH_SIZE) {
+				SendResult result;
+				try {
+					result = expoPushClient.send(messages.subList(from, Math.min(from + EXPO_BATCH_SIZE, messages.size())));
+				} catch (RuntimeException exception) {
+					failedBatches++;
+					log.warn("푸시 알림 묶음 전송 실패 type={} diaryId={} from={} error={}", TYPE_GROUP_DIARY, event.diaryId(),
+							from, exception.getClass().getSimpleName());
+					continue;
+				}
+				expired += result.expiredTokens().size();
+				try {
+					pushTokenService.removeAllExpiredPushToken(result.expiredTokens());
+					pushTicketService.registerAllPushTicket(result.acceptedTickets());
+				} catch (RuntimeException exception) {
+					log.warn("푸시 알림 전송 뒤 정리 실패 type={} diaryId={} from={} error={}", TYPE_GROUP_DIARY,
+							event.diaryId(), from, exception.getClass().getSimpleName());
+				}
+			}
+			log.info("푸시 알림 전송 type={} diaryId={} recipients={} devices={} expired={} failedBatches={}",
+					TYPE_GROUP_DIARY, event.diaryId(), pushTargets.size(), messages.size(), expired, failedBatches);
+		} catch (RuntimeException exception) {
+			log.warn("푸시 알림 전송 실패 type={} diaryId={} error={}", TYPE_GROUP_DIARY, event.diaryId(),
+					exception.getClass().getSimpleName());
 		}
 	}
 
