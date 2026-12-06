@@ -12,16 +12,17 @@
 ## 공개 프로필
 
 - `GET /users/{userId}/profile`에 자기소개(`bio`)와 교정한 일기 수(`correctedDiaryCount`), 쪽지를 보낼 수 있는지(`messageSendStatus`, [message.md](message.md))를 붙인다.
-- 교정한 일기 수는 그 사람이 교정한 서로 다른 일기 수 중 종이별을 보관함에 옮긴 것이다. AI 교정(교정한 사람 없음)과 숨겨진 교정은 빼고, 지운 일기는 cascade로 빠진다.
+- 교정한 일기 수는 그 사람이 교정한 서로 다른 일기 수다. 종이별을 옮겼는지와 상관없다. AI 교정(교정한 사람 없음)과 숨겨진 교정은 빼고, 지운 일기는 cascade로 빠진다.
+- 종이별 보관함에 옮긴 별 수 `collectedStarCount`(상자 안 별)를 내 프로필·다른 사람 프로필 모두에 준다. 별은 교정 하나에 하나라 교정 건수로 센다.
 
 ## 종이별 보관함
 
-- 사람 교정을 끝내면 별이 하나 쌓인다(`corrections.star_collected_at = null`). 아직 교정한 일기 수에 들어가지 않는다.
+- 사람 교정을 끝내면 별이 하나 쌓인다(`corrections.star_collected_at = null`). 교정한 일기 수에는 바로 들어가고, 상자 안 별에는 옮긴 뒤 들어간다.
 - 내 프로필(`GET /users/{내 userId}/profile`)은 아직 옮기지 않은 별 수 `uncollectedStarCount`를 준다. 보관함 오른쪽 위 별 안의 숫자다. 다른 사람이 보면 null이고, 앱은 오른쪽 위 별을 그리지 않는다.
-- 오른쪽 위 별을 누르면 `POST /users/me/collected-stars`로 가장 오래된, 옮기지 않은 교정 하나에 옮긴 시각을 남긴다. 응답의 `uncollectedStarCount`는 1 줄고 `correctedDiaryCount`는 1 는다. 옮길 별이 없으면 바꾸지 않고 `collected = false`다.
+- 오른쪽 위 별을 누르면 `POST /users/me/collected-stars`로 가장 오래된, 옮기지 않은 교정 하나에 옮긴 시각을 남긴다. 응답의 `uncollectedStarCount`는 1 줄고 `collectedStarCount`는 1 는다. `correctedDiaryCount`는 바뀌지 않는다. 옮길 별이 없으면 바꾸지 않고 `collected = false`다.
 - 동시에 여러 번 눌러도 행 잠금(`for update skip locked`)으로 서로 다른 별을 옮겨 남은 별보다 많이 옮겨지지 않는다. 별 하나 옮기기는 사용자 자기 숫자 사이의 이동이라, 응답을 못 받고 다시 보낸 요청은 별을 하나 더 옮길 수 있다.
-- 숨겨진 교정은 옮기지 않은 별 수와 교정한 일기 수 모두에서 빠지고, 숨김을 되돌리면 숨기기 전 상태(옮김·안 옮김)로 돌아온다.
-- 이 기능(V45) 전에 한 교정은 모두 옮긴 것으로 본다. 기존 교정한 일기 수는 바뀌지 않는다.
+- 숨겨진 교정은 옮기지 않은 별 수·옮긴 별 수·교정한 일기 수 모두에서 빠지고, 숨김을 되돌리면 숨기기 전 상태(옮김·안 옮김)로 돌아온다.
+- 보관함은 모두 0에서 시작한다. V45가 이전 교정을 옮긴 것으로 처리했던 것을 V46에서 모두 옮기지 않은 별로 되돌렸다.
 
 ## 기록 모아 보기
 
