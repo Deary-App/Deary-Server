@@ -84,13 +84,22 @@ public interface CorrectionRepository extends JpaRepository<Correction, Long> {
 	List<Long> findAllRequestIdByCorrectorId(@Param("correctorId") Long correctorId);
 
 	/**
-	 * 이 사람이 교정한 일기 수. 별을 보관함에 옮긴 교정만 센다. AI 교정은 교정한 사람이 없어 빠지고, 숨겨진 교정도 뺀다.
+	 * 이 사람이 교정한 일기 수. 별 옮김 여부와 상관없이 센다. AI 교정은 교정한 사람이 없어 빠지고, 숨겨진 교정도 뺀다.
 	 */
 	@Query("""
 			select count(distinct c.request.diary.id) from Correction c
-			where c.corrector.id = :correctorId and c.hiddenAt is null and c.starCollectedAt is not null
+			where c.corrector.id = :correctorId and c.hiddenAt is null
 			""")
 	long countCorrectedDiaryByCorrectorId(@Param("correctorId") Long correctorId);
+
+	/**
+	 * 보관함에 옮긴 별 수. 별은 교정 하나에 하나라 교정 건수로 센다. 숨겨진 교정은 뺀다.
+	 */
+	@Query("""
+			select count(c) from Correction c
+			where c.corrector.id = :correctorId and c.hiddenAt is null and c.starCollectedAt is not null
+			""")
+	long countCollectedStarByCorrectorId(@Param("correctorId") Long correctorId);
 
 	/**
 	 * 아직 보관함에 옮기지 않은 별 수. 숨겨진 교정은 뺀다.
