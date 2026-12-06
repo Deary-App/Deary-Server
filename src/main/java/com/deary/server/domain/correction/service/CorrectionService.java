@@ -291,6 +291,7 @@ public class CorrectionService {
 		return new CollectedStarCreateResponse(
 				collected,
 				correctionRepository.countUncollectedStarByCorrectorId(userId),
+				correctionRepository.countCollectedStarByCorrectorId(userId),
 				correctionRepository.countCorrectedDiaryByCorrectorId(userId)
 		);
 	}
