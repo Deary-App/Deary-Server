@@ -159,7 +159,8 @@ public class ProfileService {
 				? correctionRepository.countUncollectedStarByCorrectorId(userId)
 				: null;
 		return PublicProfileFindResponse.of(profile, profileImageUrl(profile), publicAgeOf(profile.getBirthDate()),
-				correctionRepository.countCorrectedDiaryByCorrectorId(userId), uncollectedStarCount,
+				correctionRepository.countCorrectedDiaryByCorrectorId(userId),
+				correctionRepository.countCollectedStarByCorrectorId(userId), uncollectedStarCount,
 				viewerId.equals(userId) ? null : messageEligibilityService.findMessageSendStatus(viewerId, userId));
 	}
 

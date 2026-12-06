@@ -154,8 +154,8 @@ public class CorrectionController {
 	}
 
 	@Operation(summary = "종이별 하나 보관함에 옮기기",
-			description = "내 프로필 종이별 보관함에서 오른쪽 위 별을 누를 때 호출한다. 아직 옮기지 않은 별(교정한 일기 수에 들어가지 않은 내 사람 교정) 중 "
-					+ "가장 오래된 하나를 옮겨, 남은 별 수가 1 줄고 교정한 일기 수가 1 는다. 동시에 여러 번 눌러도 남은 별보다 많이 옮겨지지 않는다. "
+			description = "내 프로필 종이별 보관함에서 오른쪽 위 별을 누를 때 호출한다. 아직 옮기지 않은 별(옮기지 않은 내 사람 교정) 중 "
+					+ "가장 오래된 하나를 옮겨, 남은 별 수(uncollectedStarCount)가 1 줄고 옮긴 별 수(collectedStarCount)가 1 는다. 교정한 일기 수는 바뀌지 않는다. 동시에 여러 번 눌러도 남은 별보다 많이 옮겨지지 않는다. "
 					+ "옮길 별이 없으면 바꾸지 않고 collected=false와 지금 숫자를 돌려준다.")
 	@ApiResponse(responseCode = "200", description = "처리 성공")
 	@PostMapping("/users/me/collected-stars")
