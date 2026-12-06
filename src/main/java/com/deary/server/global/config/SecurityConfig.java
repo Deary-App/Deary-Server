@@ -80,7 +80,8 @@ public class SecurityConfig {
 				.addFilterAfter(new SuspendedUserFilter(userService, securityErrorResponder),
 						BearerTokenAuthenticationFilter.class)
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/actuator/health", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
+						.requestMatchers("/actuator/health", "/actuator/health/readiness", "/actuator/health/liveness",
+								"/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
 						.requestMatchers(HttpMethod.GET, "/admin/**").permitAll()
 						.requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS).permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/v1/terms", "/api/v1/terms/*").permitAll()
