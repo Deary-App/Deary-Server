@@ -49,6 +49,7 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 	/**
 	 * 쪽지함. 상대마다 한 줄이고 마지막 쪽지가 최신인 상대가 위. 숨긴 받은 쪽지와 내가 신고한 쪽지는 세지 않고,
 	 * 서로 차단했거나 정지된 상대는 뺀다.
+	 * group by는 select 별칭으로 묶는다. :userId가 든 식을 다시 쓰면 바인딩이 따로 잡혀 Postgres가 다른 식으로 본다.
 	 */
 	@Query("""
 			select case when m.sender.id = :userId then m.recipient.id else m.sender.id end as counterpartId,
@@ -69,7 +70,7 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 				and rp.targetType = com.deary.server.domain.report.entity.ReportTargetType.MESSAGE
 				and rp.targetId = m.id
 			)
-			group by case when m.sender.id = :userId then m.recipient.id else m.sender.id end
+			group by counterpartId
 			having (:cursor is null or max(m.id) < :cursor)
 			order by max(m.id) desc
 			""")
