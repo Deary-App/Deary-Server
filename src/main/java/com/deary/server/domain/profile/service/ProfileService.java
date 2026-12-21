@@ -19,7 +19,7 @@ import com.deary.server.domain.user.entity.User;
 import com.deary.server.domain.user.service.UserService;
 import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
-import com.deary.server.global.storage.SupabaseStorageClient;
+import com.deary.server.global.storage.StorageClient;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
@@ -49,7 +49,7 @@ public class ProfileService {
 	private final UserService userService;
 	private final TermsService termsService;
 	private final StoragePathPolicy storagePathPolicy;
-	private final SupabaseStorageClient storageClient;
+	private final StorageClient storageClient;
 	private final StorageProperties storageProperties;
 	private final UserBlockRepository userBlockRepository;
 	private final CorrectionRepository correctionRepository;

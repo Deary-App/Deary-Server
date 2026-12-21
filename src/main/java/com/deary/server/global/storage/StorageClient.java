@@ -21,7 +21,7 @@ import org.springframework.web.client.RestClientException;
 @Slf4j
 @Component
 @EnableConfigurationProperties(StorageProperties.class)
-public class SupabaseStorageClient {
+public class StorageClient {
 
 	private static final String STORAGE_PATH = "/storage/v1";
 	private static final int LIST_LIMIT = 1000;
@@ -31,7 +31,7 @@ public class SupabaseStorageClient {
 	// 같은 사진에 같은 URL을 돌려줘야 앱 이미지 캐시와 CDN이 재사용할 수 있어 서명 URL을 재사용 기간 동안 보관한다.
 	private final Map<String, CachedDownloadUrl> downloadUrlCache = new ConcurrentHashMap<>();
 
-	public SupabaseStorageClient(StorageProperties properties) {
+	public StorageClient(StorageProperties properties) {
 		this.properties = properties;
 		this.restClient = RestClient.builder()
 				.baseUrl(trimTrailingSlash(properties.url()) + STORAGE_PATH)

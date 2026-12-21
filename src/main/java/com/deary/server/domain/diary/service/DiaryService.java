@@ -32,7 +32,7 @@ import com.deary.server.domain.user.entity.User;
 import com.deary.server.domain.user.service.UserService;
 import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
-import com.deary.server.global.storage.SupabaseStorageClient;
+import com.deary.server.global.storage.StorageClient;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,7 +73,7 @@ public class DiaryService {
 	private final ProfileService profileService;
 	private final SentenceSplitter sentenceSplitter;
 	private final StoragePathPolicy storagePathPolicy;
-	private final SupabaseStorageClient storageClient;
+	private final StorageClient storageClient;
 	private final StorageProperties storageProperties;
 	private final ApplicationEventPublisher eventPublisher;
 

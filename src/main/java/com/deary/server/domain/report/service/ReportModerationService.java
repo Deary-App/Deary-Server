@@ -31,7 +31,7 @@ import com.deary.server.domain.user.entity.User;
 import com.deary.server.domain.user.repository.UserRepository;
 import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
-import com.deary.server.global.storage.SupabaseStorageClient;
+import com.deary.server.global.storage.StorageClient;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -63,7 +63,7 @@ public class ReportModerationService {
 	private final UserRepository userRepository;
 	private final DiaryCommentRepository diaryCommentRepository;
 	private final MessageRepository messageRepository;
-	private final SupabaseStorageClient storageClient;
+	private final StorageClient storageClient;
 	private final StorageProperties storageProperties;
 	private final ApplicationEventPublisher eventPublisher;
 
