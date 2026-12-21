@@ -25,5 +25,6 @@
 ## 설정과 보안
 
 - `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`는 환경변수로만 받는다. 키는 두 버킷에만 통하게 발급해 서버에만 두고 앱·로그·응답에 내보내지 않는다.
+- 운영 프로필(`application-prod.yml`)은 `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PROFILE_PUBLIC_URL`에 기본값이 없어 비어 있으면 기동하지 않는다. 키가 있는데 공개 주소만 비어도 기동하지 않는다. 저장소 요청은 연결 3초, 읽기 5초 제한시간을 둔다.
 - 설정이 비어 있으면 업로드 URL 발급은 `STORAGE_UNAVAILABLE`(503)로 응답하고, 보기 URL은 `null`이다.
 - Storage 요청 실패 로그에는 URL·토큰을 남기지 않고 동작 이름과 예외 종류만 남긴다.
