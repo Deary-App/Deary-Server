@@ -34,6 +34,10 @@ public record StorageProperties(
 				|| uploadUrlExpiration.compareTo(MAX_PRESIGN_EXPIRATION) > 0) {
 			throw new IllegalArgumentException("storage.s3 서명 URL 유효시간은 7일을 넘을 수 없습니다.");
 		}
+		// 키만 있고 공개 주소가 비면 프로필 사진 주소가 null이 되어 사진과 자동 검수 대상이 조용히 빠진다.
+		if (hasText(endpoint) && hasText(accessKeyId) && hasText(secretAccessKey) && !hasText(profilePublicUrl)) {
+			throw new IllegalArgumentException("storage.s3.profile-public-url이 비어 있습니다.");
+		}
 	}
 
 	public boolean configured() {
