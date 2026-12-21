@@ -3,6 +3,8 @@ package com.deary.server.global.storage;
 import com.deary.server.global.exception.CustomException;
 import java.io.ByteArrayInputStream;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,6 +18,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -34,15 +37,22 @@ public class StorageClient {
 
 	// 앱은 사진을 JPEG로 바꿔 올린다. 업로드 URL 서명에 넣어 다른 형식으로는 올릴 수 없게 한다.
 	private static final String UPLOAD_CONTENT_TYPE = "image/jpeg";
+	// 일기 저장 트랜잭션 안에서도 부르므로 저장소가 응답하지 않을 때 무한히 기다리지 않게 한다.
+	private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+	private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
 
 	private final StorageProperties properties;
 	private final S3RequestSigner signer;
-	private final RestClient restClient = RestClient.create();
+	private final RestClient restClient;
 	// 같은 사진에 같은 URL을 돌려줘야 앱 이미지 캐시와 CDN이 재사용할 수 있어 서명 URL을 재사용 기간 동안 보관한다.
 	private final Map<String, CachedDownloadUrl> downloadUrlCache = new ConcurrentHashMap<>();
 
 	public StorageClient(StorageProperties properties) {
 		this.properties = properties;
+		JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
+				HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
+		requestFactory.setReadTimeout(READ_TIMEOUT);
+		this.restClient = RestClient.builder().requestFactory(requestFactory).build();
 		this.signer = properties.configured()
 				? new S3RequestSigner(properties.endpoint(), properties.region(), properties.accessKeyId(),
 						properties.secretAccessKey())
