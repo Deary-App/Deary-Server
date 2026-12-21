@@ -187,7 +187,7 @@ public class ProfileService {
 		if (profile.isProfileImageHidden()) {
 			return null;
 		}
-		return storageClient.publicUrl(storageProperties.profileBucket(), profile.getProfileImagePath());
+		return storageClient.publicUrl(profile.getProfileImagePath());
 	}
 
 	// 18세 미만이면 다른 사람에게 나이를 보여 주지 않는다.

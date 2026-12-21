@@ -127,7 +127,7 @@ public class AiProfileService {
 	}
 
 	public String aiProfileImageUrl(String imagePath) {
-		return storageClient.publicUrl(storageProperties.profileBucket(), imagePath);
+		return storageClient.publicUrl(imagePath);
 	}
 
 	private static AiProfileInfo reset(AiProfile profile) {

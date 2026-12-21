@@ -225,8 +225,7 @@ public class ReportModerationService {
 					});
 			case USER -> Optional.ofNullable(profileService.findAllProfileById(List.of(targetId)).get(targetId))
 					.filter(profile -> !profile.isProfileImageHidden())
-					.map(profile -> storageClient.publicUrl(storageProperties.profileBucket(),
-							profile.getProfileImagePath()))
+					.map(profile -> storageClient.publicUrl(profile.getProfileImagePath()))
 					.map(url -> new AutoModerationTarget(null, List.of(url)));
 			case GROUP -> groupService.findGroupModerationContent(targetId)
 					.map(content -> new AutoModerationTarget(content.text(),
@@ -387,8 +386,7 @@ public class ReportModerationService {
 				user.getId(),
 				profile == null ? null : profile.getNickname(),
 				// 운영자는 내린 사진도 확인할 수 있게 원본 주소를 준다
-				profile == null ? null : storageClient.publicUrl(storageProperties.profileBucket(),
-						profile.getProfileImagePath()),
+				profile == null ? null : storageClient.publicUrl(profile.getProfileImagePath()),
 				profile != null && profile.isProfileImageHidden(),
 				profile == null ? null : profile.getBio(),
 				profile != null && profile.isBioHidden(),
