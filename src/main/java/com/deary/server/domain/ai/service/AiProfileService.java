@@ -44,7 +44,8 @@ public class AiProfileService {
 
 	@Transactional
 	public AiProfileFindResponse modifyMyAiProfile(Long userId, AiProfileModifyRequest request) {
-		if (request.imagePath() != null && !storagePathPolicy.isOwnedProfileImagePath(userId, request.imagePath())) {
+		if (request.imagePath() != null && (!storagePathPolicy.isOwnedProfileImagePath(userId, request.imagePath())
+				|| !storageClient.isUploadedImageValid(storageProperties.profileBucket(), request.imagePath()))) {
 			throw new CustomException(AiErrorCode.INVALID_AI_PROFILE_IMAGE);
 		}
 		AiProfileInfo info = toInfo(request.name(), request.imagePath(), request.tone(), request.customTone());
@@ -95,7 +96,8 @@ public class AiProfileService {
 		Optional<AiProfile> saved = aiProfileRepository.findAiProfileByGroupId(group.getId());
 		boolean keepsSavedImage = saved.map(profile -> Objects.equals(profile.getImagePath(), imagePath)).orElse(false);
 		if (imagePath != null && !keepsSavedImage
-				&& !storagePathPolicy.isGroupAiImagePath(group.getId(), imagePath)) {
+				&& (!storagePathPolicy.isGroupAiImagePath(group.getId(), imagePath)
+				|| !storageClient.isUploadedImageValid(storageProperties.profileBucket(), imagePath))) {
 			throw new CustomException(AiErrorCode.INVALID_AI_PROFILE_IMAGE);
 		}
 		AiProfileInfo info = toInfo(name, imagePath, tone, customTone);

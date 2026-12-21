@@ -166,7 +166,8 @@ public class ProfileService {
 
 	private void validate(Long userId, ProfileSaveRequest request) {
 		if (request.profileImagePath() != null
-				&& !storagePathPolicy.isOwnedProfileImagePath(userId, request.profileImagePath())) {
+				&& (!storagePathPolicy.isOwnedProfileImagePath(userId, request.profileImagePath())
+				|| !storageClient.isUploadedImageValid(storageProperties.profileBucket(), request.profileImagePath()))) {
 			throw new CustomException(ProfileErrorCode.INVALID_PROFILE_IMAGE);
 		}
 		if (ageOf(request.birthDate()) < MINIMUM_AGE) {

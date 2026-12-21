@@ -278,7 +278,8 @@ public class DiaryService {
 	private void validatePhotos(Long userId, List<DiarySaveRequest.Photo> photos) {
 		Set<String> paths = new HashSet<>();
 		for (DiarySaveRequest.Photo photo : photos) {
-			if (!storagePathPolicy.isOwnedDiaryImagePath(userId, photo.path()) || !paths.add(photo.path())) {
+			if (!storagePathPolicy.isOwnedDiaryImagePath(userId, photo.path()) || !paths.add(photo.path())
+					|| !storageClient.isUploadedImageValid(storageProperties.diaryBucket(), photo.path())) {
 				throw new CustomException(DiaryErrorCode.INVALID_PHOTO);
 			}
 		}
