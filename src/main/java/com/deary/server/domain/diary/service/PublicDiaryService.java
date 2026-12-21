@@ -29,7 +29,7 @@ import com.deary.server.domain.report.entity.ReportTargetType;
 import com.deary.server.domain.report.service.ReportService;
 import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
-import com.deary.server.global.storage.SupabaseStorageClient;
+import com.deary.server.global.storage.StorageClient;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -58,7 +58,7 @@ public class PublicDiaryService {
 	private final DiaryLikeService diaryLikeService;
 	private final DiaryCommentService diaryCommentService;
 	private final ReportService reportService;
-	private final SupabaseStorageClient storageClient;
+	private final StorageClient storageClient;
 	private final StorageProperties storageProperties;
 
 	@Transactional(readOnly = true)

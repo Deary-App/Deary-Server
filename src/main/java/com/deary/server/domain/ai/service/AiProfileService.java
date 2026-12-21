@@ -13,7 +13,7 @@ import com.deary.server.domain.upload.service.StoragePathPolicy;
 import com.deary.server.domain.user.service.UserService;
 import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
-import com.deary.server.global.storage.SupabaseStorageClient;
+import com.deary.server.global.storage.StorageClient;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +32,7 @@ public class AiProfileService {
 	private final AiProfileRepository aiProfileRepository;
 	private final UserService userService;
 	private final StoragePathPolicy storagePathPolicy;
-	private final SupabaseStorageClient storageClient;
+	private final StorageClient storageClient;
 	private final StorageProperties storageProperties;
 	private final ApplicationEventPublisher eventPublisher;
 
@@ -44,7 +44,8 @@ public class AiProfileService {
 
 	@Transactional
 	public AiProfileFindResponse modifyMyAiProfile(Long userId, AiProfileModifyRequest request) {
-		if (request.imagePath() != null && !storagePathPolicy.isOwnedProfileImagePath(userId, request.imagePath())) {
+		if (request.imagePath() != null && (!storagePathPolicy.isOwnedProfileImagePath(userId, request.imagePath())
+				|| !storageClient.isUploadedImageValid(storageProperties.profileBucket(), request.imagePath()))) {
 			throw new CustomException(AiErrorCode.INVALID_AI_PROFILE_IMAGE);
 		}
 		AiProfileInfo info = toInfo(request.name(), request.imagePath(), request.tone(), request.customTone());
@@ -95,7 +96,8 @@ public class AiProfileService {
 		Optional<AiProfile> saved = aiProfileRepository.findAiProfileByGroupId(group.getId());
 		boolean keepsSavedImage = saved.map(profile -> Objects.equals(profile.getImagePath(), imagePath)).orElse(false);
 		if (imagePath != null && !keepsSavedImage
-				&& !storagePathPolicy.isGroupAiImagePath(group.getId(), imagePath)) {
+				&& (!storagePathPolicy.isGroupAiImagePath(group.getId(), imagePath)
+				|| !storageClient.isUploadedImageValid(storageProperties.profileBucket(), imagePath))) {
 			throw new CustomException(AiErrorCode.INVALID_AI_PROFILE_IMAGE);
 		}
 		AiProfileInfo info = toInfo(name, imagePath, tone, customTone);
@@ -127,7 +129,7 @@ public class AiProfileService {
 	}
 
 	public String aiProfileImageUrl(String imagePath) {
-		return storageClient.publicUrl(storageProperties.profileBucket(), imagePath);
+		return storageClient.publicUrl(imagePath);
 	}
 
 	private static AiProfileInfo reset(AiProfile profile) {
