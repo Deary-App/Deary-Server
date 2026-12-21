@@ -6,6 +6,13 @@ spring:
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:5}
 
+# 운영은 사진 저장소 키와 공개 주소가 없으면 기동하지 않는다.
+storage:
+  s3:
+    access-key-id: ${S3_ACCESS_KEY_ID}
+    secret-access-key: ${S3_SECRET_ACCESS_KEY}
+    profile-public-url: ${S3_PROFILE_PUBLIC_URL}
+
 springdoc:
   api-docs:
     enabled: ${SWAGGER_ENABLED:false}

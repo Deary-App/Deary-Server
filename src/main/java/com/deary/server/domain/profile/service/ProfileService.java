@@ -19,7 +19,7 @@ import com.deary.server.domain.user.entity.User;
 import com.deary.server.domain.user.service.UserService;
 import com.deary.server.global.exception.CustomException;
 import com.deary.server.global.storage.StorageProperties;
-import com.deary.server.global.storage.SupabaseStorageClient;
+import com.deary.server.global.storage.StorageClient;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
@@ -49,7 +49,7 @@ public class ProfileService {
 	private final UserService userService;
 	private final TermsService termsService;
 	private final StoragePathPolicy storagePathPolicy;
-	private final SupabaseStorageClient storageClient;
+	private final StorageClient storageClient;
 	private final StorageProperties storageProperties;
 	private final UserBlockRepository userBlockRepository;
 	private final CorrectionRepository correctionRepository;
@@ -166,7 +166,8 @@ public class ProfileService {
 
 	private void validate(Long userId, ProfileSaveRequest request) {
 		if (request.profileImagePath() != null
-				&& !storagePathPolicy.isOwnedProfileImagePath(userId, request.profileImagePath())) {
+				&& (!storagePathPolicy.isOwnedProfileImagePath(userId, request.profileImagePath())
+				|| !storageClient.isUploadedImageValid(storageProperties.profileBucket(), request.profileImagePath()))) {
 			throw new CustomException(ProfileErrorCode.INVALID_PROFILE_IMAGE);
 		}
 		if (ageOf(request.birthDate()) < MINIMUM_AGE) {
@@ -187,7 +188,7 @@ public class ProfileService {
 		if (profile.isProfileImageHidden()) {
 			return null;
 		}
-		return storageClient.publicUrl(storageProperties.profileBucket(), profile.getProfileImagePath());
+		return storageClient.publicUrl(profile.getProfileImagePath());
 	}
 
 	// 18세 미만이면 다른 사람에게 나이를 보여 주지 않는다.

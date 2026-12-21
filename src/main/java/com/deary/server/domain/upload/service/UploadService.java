@@ -5,7 +5,7 @@ import com.deary.server.domain.upload.dto.response.UploadUrlIssueResponse;
 import com.deary.server.domain.group.service.GroupService;
 import com.deary.server.domain.user.service.UserService;
 import com.deary.server.global.storage.StorageProperties;
-import com.deary.server.global.storage.SupabaseStorageClient;
+import com.deary.server.global.storage.StorageClient;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class UploadService {
 
-	private final SupabaseStorageClient storageClient;
+	private final StorageClient storageClient;
 	private final StorageProperties storageProperties;
 	private final StoragePathPolicy storagePathPolicy;
 	private final UserService userService;

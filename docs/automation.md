@@ -40,7 +40,7 @@
 - 로컬에만 있는 워크플로 파일을 실제 CI가 실행된 것으로 보고하지 않는다. 로컬 검증 결과와 CI 결과를 PR 본문에 구분해 적는다.
 - 구현·로컬 검증이 끝난 PR 제출 요청은 리뷰 가능한 상태로 만들고, 미완료 작업 공유나 사용자의 Draft 요청일 때만 Draft를 사용한다.
 - CI 실패나 리뷰 수정 요청은 PR 단계에서 자동으로 코드 수정·커밋·푸시하지 않고 다음 구현 요청으로 다룬다.
-- 운영 배포는 `deploy` 머지를 트리거로 `onpod-deploy.yml`이 자동으로 한다. 배포 결과는 Actions 탭에서 확인하고, 문제가 생기면 `onpod app rollback deary-server`로 직전 버전으로 되돌린다. 운영 환경변수(DB·JWT·Supabase 키)는 onpod 앱에 저장돼 있고 저장소에는 두지 않는다.
+- 운영 배포는 `deploy` 머지를 트리거로 `onpod-deploy.yml`이 자동으로 한다. 배포 결과는 Actions 탭에서 확인하고, 문제가 생기면 `onpod app rollback deary-server`로 직전 버전으로 되돌린다. 운영 환경변수(DB·JWT·S3 키)는 onpod 앱에 저장돼 있고 저장소에는 두지 않는다.
 
 ## 사람이 설정해야 하는 것
 

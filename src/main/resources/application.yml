@@ -43,13 +43,18 @@ oauth:
     client-ids: ${GOOGLE_CLIENT_IDS:}
 
 storage:
-  supabase:
-    url: ${SUPABASE_URL:}
-    service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
-    profile-bucket: ${SUPABASE_PROFILE_BUCKET:avatars}
-    diary-bucket: ${SUPABASE_DIARY_BUCKET:diary-images}
-    download-url-expiration: ${SUPABASE_DOWNLOAD_URL_EXPIRATION:24h}
-    download-url-reuse: ${SUPABASE_DOWNLOAD_URL_REUSE:12h}
+  s3:
+    endpoint: ${S3_ENDPOINT:https://api.onpod.ai/s3}
+    region: ${S3_REGION:auto}
+    access-key-id: ${S3_ACCESS_KEY_ID:}
+    secret-access-key: ${S3_SECRET_ACCESS_KEY:}
+    profile-bucket: ${S3_PROFILE_BUCKET:deary-avatars}
+    profile-public-url: ${S3_PROFILE_PUBLIC_URL:}
+    diary-bucket: ${S3_DIARY_BUCKET:deary-diary-images}
+    upload-url-expiration: ${S3_UPLOAD_URL_EXPIRATION:2h}
+    download-url-expiration: ${S3_DOWNLOAD_URL_EXPIRATION:24h}
+    download-url-reuse: ${S3_DOWNLOAD_URL_REUSE:12h}
+    max-image-size: ${S3_MAX_IMAGE_SIZE:1MB}
 
 correction:
   claim-duration: ${CORRECTION_CLAIM_DURATION:30m}
